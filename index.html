@@ -20,7 +20,7 @@
   <span class="brandicon"><svg viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.4"/></svg></span>
   <span class="title">MinReader</span>
   <span class="updated" id="updated"></span>
-  <button class="iconbtn" id="refreshBtn" title="Check for new posts" aria-label="Check for new posts"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+  <button class="iconbtn refresh-btn" id="refreshBtn" title="Check for new posts" aria-label="Check for new posts"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
 </header>
 
 <div class="layout" id="layout" data-pane="feeds">
@@ -53,6 +53,7 @@
         <div class="sub" id="viewCount"></div>
       </div>
       <button class="btn small" id="markAllBtn"><svg viewBox="0 0 24 24"><path d="M2 13l4 4 9-10"/><path d="M10.5 16l1 1 9-10"/></svg><span class="long">Mark all as read</span><span class="short">Mark read</span></button>
+      <button class="iconbtn refresh-btn phone-only" title="Check for new posts" aria-label="Check for new posts"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
       <button class="iconbtn" id="moreFeedBtn" title="More options for this feed" aria-label="More options for this feed" hidden><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></button>
     </div>
     <div class="problem" id="feedProblem" hidden></div>
