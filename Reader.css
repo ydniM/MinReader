@@ -251,9 +251,6 @@ body.resizing iframe{pointer-events:none}
   .reader-bar .btn{padding:5px 9px;font-size:13.5px;gap:5px}
   .reader-bar .btn .long,#markAllBtn .long{display:none}
   .reader-bar .btn .short,#markAllBtn .short{display:inline}
-  /* The open post's buttons sit at the bottom, where a thumb can reach them. */
-  .reader-bar{order:2;border-bottom:0;border-top:1px solid var(--edge);padding-bottom:calc(11px + env(safe-area-inset-bottom))}
-  body:has(.layout[data-pane="post"]) .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
   .post .thumb{width:60px;height:60px}
   .view-btn,.feed-item{padding:11px 10px;font-size:16px}
   .menu-item{padding:11px 12px;font-size:15.5px}
