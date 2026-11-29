@@ -889,9 +889,7 @@ async function addBookmark(post, html) {
 // new posts. That needs the access key to have the Actions permission; without
 // it, the button just loads whatever GitHub already has.
 let refreshing = false;
-// On a phone the refresh button is in the bottom bar; both run the same update.
-document.querySelectorAll('.refresh-btn').forEach((b) => b.addEventListener('click', () => startUpdate(false)));
-const spinRefresh = (on) => document.querySelectorAll('.refresh-btn').forEach((b) => b.classList.toggle('spinning', on));
+$('#refreshBtn').addEventListener('click', () => startUpdate(false));
 
 // GitHub often skips its scheduled runs, so when the posts are this old the
 // reader starts an update itself, quietly, like pressing refresh.
@@ -908,7 +906,8 @@ function updateIfStale() {
 async function startUpdate(quiet) {
   if (refreshing) return;
   refreshing = true;
-  spinRefresh(true);
+  const btn = $('#refreshBtn');
+  btn.classList.add('spinning');
   const before = index ? index.updated : 0;
   let started = false, noPermission = false;
   if (token) {
@@ -919,7 +918,7 @@ async function startUpdate(quiet) {
   }
   if (!quiet) await Promise.all([loadPosts(), loadState(), new Promise((r) => setTimeout(r, 700))]);
   if (!started) {
-    spinRefresh(false);
+    btn.classList.remove('spinning');
     refreshing = false;
     if (quiet) return;
     const fresh = index && index.updated !== before;
@@ -937,7 +936,7 @@ async function startUpdate(quiet) {
     await loadPosts();
     if (index && index.updated !== before) break;
   }
-  spinRefresh(false);
+  btn.classList.remove('spinning');
   refreshing = false;
   if (index && index.updated !== before) { if (!quiet) toast('Your feeds are up to date.'); }
   else {

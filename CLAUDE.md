@@ -67,10 +67,8 @@ she asks.
   (column button, sidebar menus, feed menus) uses `postsForView(v)`, `canMarkRead(v)` and
   `markListRead(v)`; read, bookmark and open use `toggleRead`, `toggleBookmark` and `openLink`.
 - Under 800px wide it shows one column at a time; each step deeper is a history entry so the
-  phone's back gesture works. On the phone, everything she taps sits at the bottom, since
-  the top of the screen is hard for her to reach: the open post's buttons, the post list's
-  bar (back, Mark read, refresh, ⋯), and All posts / Unread / Bookmarks above Add feed.
-  Messages show above the bars. Keep new phone controls within bottom reach too. A reload keeps the existing history steps (on the open-post
+  phone's back gesture works. There, the open post's button row sits at the bottom (easier
+  to reach), and messages show above it. A reload keeps the existing history steps (on the open-post
   step it goes back one, since no post is open after a reload).
 - Keyboard: post rows are focusable (Enter or Space opens, up/down arrows move), the menu
   key or Shift+F10 opens a row's menu, menus take arrow keys, and dialogs make the page

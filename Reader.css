@@ -40,7 +40,6 @@ h1,h2,h3,.topbar .title{font-family:'Baloo 2','Nunito',sans-serif;letter-spacing
 .iconbtn svg{width:21px;height:21px}
 @media (hover:hover){.iconbtn:hover{background:rgba(36,31,25,.07)}}
 .iconbtn.spinning svg{animation:spin 1s linear infinite}
-.phone-only{display:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:7px 14px;
   background:var(--card);border:1px solid var(--edge);border-radius:12px;color:var(--ink);font-size:15px;font-weight:800;
@@ -252,16 +251,9 @@ body.resizing iframe{pointer-events:none}
   .reader-bar .btn{padding:5px 9px;font-size:13.5px;gap:5px}
   .reader-bar .btn .long,#markAllBtn .long{display:none}
   .reader-bar .btn .short,#markAllBtn .short{display:inline}
-  /* Everything she taps sits at the bottom, where a thumb can reach it: the open
-     post's buttons, the post list's bar (with Mark read and refresh), and the
-     All posts, Unread and Bookmarks buttons. Messages show above the bars. */
-  .reader-bar,.posts-col .col-head{order:3;border-bottom:0;border-top:1px solid var(--edge);padding-bottom:calc(11px + env(safe-area-inset-bottom))}
-  .posts-col .post-scroll{padding-bottom:0}
-  .topbar .refresh-btn{display:none}
-  .phone-only{display:grid}
-  .feeds-col .views{order:3;border-top:1px solid var(--line);padding:8px 8px 6px}
-  .feeds-col .col-foot{order:4}
-  body:has(.layout[data-pane="post"]) .toast,body:has(.layout[data-pane="posts"]) .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
+  /* The open post's buttons sit at the bottom, where a thumb can reach them. */
+  .reader-bar{order:2;border-bottom:0;border-top:1px solid var(--edge);padding-bottom:calc(11px + env(safe-area-inset-bottom))}
+  body:has(.layout[data-pane="post"]) .toast{bottom:calc(78px + env(safe-area-inset-bottom))}
   .post .thumb{width:60px;height:60px}
   .view-btn,.feed-item{padding:11px 10px;font-size:16px}
   .menu-item{padding:11px 12px;font-size:15.5px}
