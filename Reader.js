@@ -488,7 +488,8 @@ function renderAll() {
 }
 
 function showUpdated() {
-  $('#updated').textContent = index ? 'Updated ' + agoPhrase(index.updated) : '';
+  // While an update runs, says so, so old posts don't look like a broken page.
+  $('#updated').textContent = refreshing ? 'Checking for new posts…' : index ? 'Updated ' + agoPhrase(index.updated) : '';
 }
 
 function renderFeeds() {
@@ -908,6 +909,7 @@ async function startUpdate(quiet) {
   refreshing = true;
   const btn = $('#refreshBtn');
   btn.classList.add('spinning');
+  showUpdated();
   const before = index ? index.updated : 0;
   let started = false, noPermission = false;
   if (token) {
@@ -920,6 +922,7 @@ async function startUpdate(quiet) {
   if (!started) {
     btn.classList.remove('spinning');
     refreshing = false;
+    showUpdated();
     if (quiet) return;
     const fresh = index && index.updated !== before;
     if (noPermission && !localStorage.getItem('reader-actions-tip')) {
@@ -938,6 +941,7 @@ async function startUpdate(quiet) {
   }
   btn.classList.remove('spinning');
   refreshing = false;
+  showUpdated();
   if (index && index.updated !== before) { if (!quiet) toast('Your feeds are up to date.'); }
   else {
     // GitHub is slow today. Keeps looking every 30 seconds for a while.

@@ -610,6 +610,7 @@ def test_desktop_auto_update(browser):
     check("desktop: hour-old posts start an update on their own", wait_for(lambda: len(api("log")["dispatches"]) == 1, 6), api("log")["dispatches"])
     check("desktop: and it's quiet about it", page.locator("#toast").is_hidden())
     check("desktop: the refresh button spins meanwhile", "spinning" in (page.locator("#refreshBtn").get_attribute("class") or ""))
+    check("desktop: and it says it's checking instead of showing the old time", page.locator("#updated").inner_text() == "Checking for new posts…", page.locator("#updated").inner_text())
     page.wait_for_timeout(3000)
     page.evaluate("loadPosts()")
     page.wait_for_timeout(1000)
