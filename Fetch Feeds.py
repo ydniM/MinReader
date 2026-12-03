@@ -1,6 +1,6 @@
 """Fetches every feed in Feeds.json and writes the reader's data files.
 
-GitHub Actions runs this every 15 minutes. It reads the posts saved by the
+GitHub Actions runs this every 5 minutes. It reads the posts saved by the
 last run from the data folder (GitHub keeps that folder between runs), adds
 any new posts, drops posts older than KEEP_DAYS, and writes:
 

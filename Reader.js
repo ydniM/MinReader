@@ -1,7 +1,7 @@
 'use strict';
 
 /* MinReader
-   Posts come from data/index.json, which GitHub Actions rebuilds every 15
+   Posts come from data/index.json, which GitHub Actions rebuilds every 5
    minutes (or sooner, when the page asks). Reading progress and bookmarks are saved to State.json in the
    GitHub repo (and each bookmarked post's text to Bookmarks/<id>.html),
    using the access key saved in this browser, so every device shows the same
