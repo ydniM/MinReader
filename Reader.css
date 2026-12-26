@@ -15,10 +15,17 @@
   --header-h:58px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-/* No built-in scrollbars. A thin bar shows while something scrolls, then fades (showScrollBar in Reader.js). */
-*{scrollbar-width:none}
-.scroll-bar{position:absolute;z-index:3;width:5px;border-radius:5px;background:rgba(28,26,31,.45);opacity:0;transition:opacity .25s;pointer-events:none}
-.scroll-bar.visible{opacity:1}
+/* The browser's own scrollbars, so they can always be clicked and dragged. They're 14px wide to
+   grab, but the transparent border makes the bar itself look 8px wide. Phones keep their own. */
+@media (hover:hover) and (pointer:fine){
+  *::-webkit-scrollbar{width:14px;height:14px}
+  *::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent}
+  *::-webkit-scrollbar-thumb{min-width:44px;min-height:44px;border:3px solid transparent;border-radius:7px;background:rgba(28,26,31,.55) padding-box}
+  *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(28,26,31,.75)}
+  /* Keeps the ends of the bar clear of the panels' rounded corners. */
+  .post-scroll::-webkit-scrollbar-track{margin-bottom:8px}
+  .sheet::-webkit-scrollbar-track{margin-block:12px}
+}
 /* No gray or blue flash over a whole post when tapping one of its buttons. */
 html{-webkit-tap-highlight-color:transparent;height:100%}
 body{height:100%;color:var(--ink);background:var(--wash);font-family:var(--sans);font-variant-numeric:lining-nums;
@@ -113,6 +120,11 @@ body.resizing iframe{pointer-events:none}
 .feed-list li.dragging .feed-item{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink),2px 3px 0 var(--ink)}
 .held .feed-item:not(.active),.view-btn.held:not(.active){background:rgba(28,26,31,.16)}
 .feed-list{list-style:none;padding:0 4px 8px;flex:1;min-height:0;overflow-y:auto}
+/* The scroll bar's space is always kept, so the feeds line up with All posts and Unread above them. */
+@media (hover:hover) and (pointer:fine) and (min-width:801px) and (min-height:561px){
+  .feed-list{scrollbar-gutter:stable;padding-right:0}
+  .views{padding-right:14px}
+}
 .feed-item.has-unread{font-weight:600}
 /* Each feed's icon sits on a badge in that feed's color. */
 .badge{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--c);border:1.5px solid var(--ink);color:var(--ink)}

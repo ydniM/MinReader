@@ -706,17 +706,13 @@ const FRAME_CSS = `
   .in>:first-child{margin-top:0}
   hr{border:0;border-top:1.5px solid #1c1a1f;margin:2em 0}
   .note{color:#5e5a63}
-  /* The same thin scroll bar as the page's. Scripts are off in here, so CSS moves it: --at is how far
-     down the post you are, and --was follows a second later, so they differ only while scrolling. */
-  @property --at{syntax:'<number>';inherits:true;initial-value:0}
-  @property --was{syntax:'<number>';inherits:true;initial-value:0}
-  @keyframes at{to{--at:1}}
-  html{scrollbar-width:none}
-  pre,table{scrollbar-width:thin;scrollbar-color:rgba(28,26,31,.45) transparent}
-  body{position:relative}
-  .rail{position:absolute;inset:0;container-type:size;pointer-events:none;animation:at linear both;animation-timeline:scroll(root)}
-  .rail i{--h:15vh;--h:max(30px,100vh*(100vh/100cqh));position:sticky;top:calc(var(--at)*(100vh - var(--h)));display:block;width:5px;height:var(--h);margin:0 3px 0 auto;border-radius:5px;background:rgba(28,26,31,.45);
-    --was:var(--at);opacity:calc(max(var(--at) - var(--was),var(--was) - var(--at))*99999);transition:--was 1ms 1s,opacity .25s}
+  /* The same scrollbars as the page's (Reader.css). */
+  @media (hover:hover) and (pointer:fine){
+    *::-webkit-scrollbar{width:14px;height:14px}
+    *::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent}
+    *::-webkit-scrollbar-thumb{min-width:44px;min-height:44px;border:3px solid transparent;border-radius:7px;background:rgba(28,26,31,.55) padding-box}
+    *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(28,26,31,.75)}
+  }
   @media (max-width:600px){header{padding:22px 18px 0}article{padding:22px 18px 56px}.title{font-size:30px}}
 `;
 
@@ -770,7 +766,7 @@ function frameHTML(post, body) {
   const title = webUrl(post.link) ? `<a class="title" href="${esc(post.link)}">${esc(post.title)}</a>` : `<div class="title">${esc(post.title)}</div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1"><style>${FRAME_CSS}:root{--c:${feedColor(post.feed)}}</style></head>
-    <body><header><div class="in">${title}<div class="meta">${meta}</div></div></header><article><div class="in">${body}</div></article><div class="rail"><i></i></div></body></html>`;
+    <body><header><div class="in">${title}<div class="meta">${meta}</div></div></header><article><div class="in">${body}</div></article></body></html>`;
 }
 
 // ---------- Phone panes ----------
@@ -1530,30 +1526,6 @@ function finishDrag() {
   }
   if (feedsNeedRender || moved) { feedsNeedRender = false; renderFeeds(); }
 }
-
-// ---------- Scroll bar ----------
-// A thin bar beside whatever is scrolling. It fades out a second after it stops.
-
-const scrollBar = document.createElement('div');
-scrollBar.className = 'scroll-bar';
-let scrollBarTimer = null;
-function showScrollBar(el) {
-  const view = el.clientHeight, all = el.scrollHeight;
-  if (all <= view + 1) return;
-  // It sits in the scrolling element's parent, so it's hidden along with it.
-  if (scrollBar.parentElement !== el.parentElement) el.after(scrollBar);
-  const height = Math.max(30, view * view / all);
-  const box = el.getBoundingClientRect(), from = scrollBar.offsetParent, base = from.getBoundingClientRect();
-  scrollBar.style.height = height + 'px';
-  scrollBar.style.left = box.right - base.left - from.clientLeft - 8 + 'px';
-  scrollBar.style.top = box.top - base.top - from.clientTop + el.scrollTop / (all - view) * (view - height) + 'px';
-  scrollBar.classList.add('visible');
-  clearTimeout(scrollBarTimer);
-  scrollBarTimer = setTimeout(() => scrollBar.classList.remove('visible'), 1000);
-}
-document.addEventListener('scroll', (e) => {
-  if (e.target.matches && e.target.matches('.post-scroll, .feed-list, .feeds-col, .sheet')) showScrollBar(e.target);
-}, { capture: true, passive: true });
 
 // ---------- Column widths ----------
 // Drag the space between two columns to resize them. Double-click it to go

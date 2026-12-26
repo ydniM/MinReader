@@ -793,49 +793,57 @@ def test_desktop_every_width(browser):
     ctx.close()
 
 
-def test_desktop_scroll_bar(browser):
-    """The thin bar shows while something scrolls, then fades, and takes no room."""
+def test_desktop_scroll_bars(browser):
+    """Everything that scrolls has a real scroll bar that can be clicked and dragged."""
     api("reset", {})
     ctx = new_context(browser)
     page = open_page(ctx)
-    bar = lambda: page.evaluate("(({ width, top, height, right }) => ({ width, top, height, right, on: scrollBar.classList.contains('visible') }))(scrollBar.getBoundingClientRect())")
-    page.wait_for_timeout(1200)
-    check("desktop: no scroll bar while nothing scrolls", not bar()["on"])
-    check("desktop: the list gives up no room for one", page.evaluate("$('#postScroll').offsetWidth === $('#postScroll').clientWidth"))
-    page.locator("#postScroll").evaluate("e => { e.scrollTop = 500; }")
-    page.wait_for_timeout(150)
-    half, box = bar(), page.locator("#postScroll").bounding_box()
-    check("desktop: it shows while the posts scroll", half["on"] and half["width"] == 5 and box["x"] < half["right"] <= box["x"] + box["width"], (half, box))
-    page.locator("#postScroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
-    page.wait_for_timeout(150)
-    page.locator("#postScroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
-    page.wait_for_timeout(150)
-    end = bar()
-    check("desktop: and ends at the bottom", abs(end["top"] + end["height"] - box["y"] - box["height"]) < 2, (end, box))
-    page.wait_for_timeout(1200)
-    check("desktop: and goes away after", not bar()["on"])
-    page.set_viewport_size({"width": 1400, "height": 420})
-    page.locator(".feeds-col").evaluate("e => { e.scrollTop = 60; }")
-    page.wait_for_timeout(150)
-    feeds = page.locator(".feeds-col").bounding_box()
-    check("desktop: the feeds get one too", bar()["on"] and abs(bar()["right"] - feeds["x"] - feeds["width"]) < 6, (bar(), feeds))
 
-    # The open post has no scripts, so its bar is CSS alone.
-    page.evaluate("""showInFrame(frameHTML(index.posts[0], '<p>Text</p>'.repeat(200)))""")
+    def use_bar(name, box, top):
+        """Drags the bar, then clicks below it. box is what scrolls, top() is how far down it is."""
+        x, y = box["x"] + box["width"] - 7, box["y"]
+        page.mouse.move(x, y + 25)
+        page.mouse.down()
+        page.mouse.move(x, y + 35, steps=5)
+        page.mouse.up()
+        page.wait_for_timeout(150)
+        dragged = top()
+        check(f"desktop: the {name} bar can be dragged", dragged > 5, dragged)
+        page.mouse.click(x, y + box["height"] - 25)
+        page.wait_for_timeout(400)
+        check(f"desktop: the {name} bar can be clicked", top() != dragged, (dragged, top()))
+
+    def inside(selector):
+        """An element's box without its border."""
+        return page.locator(selector).evaluate("e => { const r = e.getBoundingClientRect(); return { x: r.left + e.clientLeft, y: r.top + e.clientTop, width: e.offsetWidth - 2 * e.clientLeft, height: e.clientHeight }; }")
+
+    width = lambda selector: page.locator(selector).evaluate("e => e.offsetWidth - e.clientWidth - 2 * e.clientLeft")
+    check("desktop: the posts bar is 14px wide to grab", width("#postScroll") == 14, width("#postScroll"))
+    use_bar("posts", inside("#postScroll"), lambda: page.evaluate("$('#postScroll').scrollTop"))
+    check("desktop: using it doesn't open a post", page.evaluate("current") is None)
+
+    order = page.evaluate("listedFeedIds().join()")
+    page.set_viewport_size({"width": 1400, "height": 570})
+    use_bar("feeds", inside("#feedList"), lambda: page.evaluate("$('#feedList').scrollTop"))
+    check("desktop: dragging it doesn't move a feed", page.evaluate("listedFeedIds().join()") == order)
+    ends = page.evaluate("[...document.querySelectorAll('.view-btn, .feed-item')].map(e => Math.round(e.getBoundingClientRect().right))")
+    check("desktop: the feeds line up with All posts and Unread", len(set(ends)) == 1, ends)
+    page.set_viewport_size({"width": 1400, "height": 420})
+    use_bar("short window feeds", inside(".feeds-col"), lambda: page.evaluate("$('.feeds-col').scrollTop"))
+    page.set_viewport_size({"width": 1400, "height": 900})
+
+    page.evaluate("""showInFrame(frameHTML(index.posts[0], '<pre>' + 'wide '.repeat(400) + '</pre>' + '<p>Text</p>'.repeat(200)))""")
     frame = page.frame_locator("#readerFrame")
-    frame.locator(".rail i").wait_for(state="attached")
-    page.wait_for_timeout(1500)
-    look = lambda: frame.locator(".rail i").evaluate("e => { const r = e.getBoundingClientRect(); return { opacity: +getComputedStyle(e).opacity, top: r.top, bottom: r.bottom, height: r.height, view: innerHeight, all: document.documentElement.scrollHeight }; }")
-    check("desktop: an open post starts without a bar", look()["opacity"] == 0, look())
-    read = page.locator("#readerFrame").bounding_box()
-    page.mouse.move(read["x"] + 200, read["y"] + 100)
-    page.mouse.wheel(0, 99999)
-    page.wait_for_timeout(600)
-    now = look()
-    check("desktop: scrolling it shows one that reaches the bottom", now["opacity"] > .9 and abs(now["bottom"] - now["view"]) < 2, now)
-    check("desktop: as long as the part you see", abs(now["height"] - max(30, now["view"] ** 2 / now["all"])) < 2, now)
-    page.wait_for_timeout(1500)
-    check("desktop: and it goes away after", look()["opacity"] == 0, look())
+    frame.locator("pre").wait_for()
+    page.wait_for_timeout(300)
+    use_bar("open post", page.locator("#readerFrame").bounding_box(), lambda: frame.locator("html").evaluate("e => e.scrollTop"))
+    frame.locator("html").evaluate("e => { e.scrollTop = 0; }")
+    pre = frame.locator("pre").bounding_box()
+    page.mouse.move(pre["x"] + 25, pre["y"] + pre["height"] - 7)
+    page.mouse.down()
+    page.mouse.move(pre["x"] + 125, pre["y"] + pre["height"] - 7, steps=5)
+    page.mouse.up()
+    check("desktop: wide code in a post can be dragged sideways", frame.locator("pre").evaluate("e => e.scrollLeft") > 100)
     ctx.close()
 
 
@@ -1252,7 +1260,9 @@ def main():
         subprocess.run([sys.executable, "-I", os.path.join(REPO, "Fetch Feeds.py")], cwd=site, check=True, capture_output=True)
         tests = [(n, f) for n, f in globals().items() if n.startswith("test_") and ONLY in n]
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=CHROME) if CHROME else pw.chromium.launch(channel="chrome")
+            # Playwright hides scroll bars unless it's told not to.
+            bars = dict(ignore_default_args=["--hide-scrollbars"])
+            browser = pw.chromium.launch(executable_path=CHROME, **bars) if CHROME else pw.chromium.launch(channel="chrome", **bars)
             for name, fn in tests:
                 print(name.replace("test_", ""), flush=True)
                 try:
