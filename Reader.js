@@ -74,6 +74,13 @@ function feedColor(id) {
   return FEED_COLORS[n % FEED_COLORS.length];
 }
 
+// A typed feed address as a full one, or '' if it can't be one.
+function typedAddress(text) {
+  let url = text.trim();
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  return !/\s/.test(url) && /[^.]\.[^.]/.test(hostOf(url)) ? url : '';
+}
+
 function faviconHTML(feed) {
   return `<span class="badge" style="--c:${feedColor(feed.id)}">${faviconImage(feed)}</span>`;
 }
@@ -938,11 +945,11 @@ $('#refreshBtn').addEventListener('click', () => startUpdate(false));
 // GitHub often skips its scheduled runs, so when the posts are this old the
 // reader starts an update itself, quietly, like pressing refresh.
 const STALE_AFTER = 20 * 60;   // seconds
-let lastAutoUpdate = 0;
 function updateIfStale() {
   if (!token || !index || refreshing || document.hidden) return;
-  if (nowSec() - index.updated < STALE_AFTER || Date.now() - lastAutoUpdate < 10 * 60e3) return;
-  lastAutoUpdate = Date.now();
+  // The last start is kept in storage, so other tabs and reloads don't start one too.
+  if (nowSec() - index.updated < STALE_AFTER || nowSec() - readJSON('reader-auto-update', 0) < 10 * 60) return;
+  writeJSON('reader-auto-update', nowSec());
   startUpdate(true);
 }
 
@@ -1158,11 +1165,9 @@ function showAddFeed() {
 async function addFeed() {
   if ($('#modalActions .primary').disabled) return; // already adding
   const err = $('#feedError');
-  let url = $('#feedUrl').value.trim();
+  const url = typedAddress($('#feedUrl').value);
   const title = $('#feedName').value.trim();
-  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-  try { new URL(url); } catch { url = ''; }
-  if (!url || url === 'https://') { err.textContent = 'That doesn’t look like a web address.'; err.hidden = false; return; }
+  if (!url) { err.textContent = 'That doesn’t look like a web address.'; err.hidden = false; return; }
   const button = $('#modalActions .primary');
   busy(button, 'Adding…');
   try {
@@ -1625,11 +1630,9 @@ async function saveFeedEdit(feed) {
   if ($('#modalActions .primary').disabled) return; // already saving
   const err = $('#editError');
   const title = $('#editName').value.trim();
-  let url = $('#editUrl').value.trim();
-  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-  try { new URL(url); } catch { url = ''; }
+  const url = typedAddress($('#editUrl').value);
   if (!title) { err.textContent = 'Give the feed a name.'; err.hidden = false; return; }
-  if (!url || url === 'https://') { err.textContent = 'That doesn’t look like a web address.'; err.hidden = false; return; }
+  if (!url) { err.textContent = 'That doesn’t look like a web address.'; err.hidden = false; return; }
   if (title === feed.title && url === feed.url) { closeModal(); return; }
   const button = $('#modalActions .primary');
   busy(button, 'Saving…');

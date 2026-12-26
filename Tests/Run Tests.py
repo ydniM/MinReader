@@ -593,6 +593,13 @@ def test_desktop_feed_editing(browser):
     ctx = new_context(browser)
     page = open_page(ctx)
     page.click("#addFeedBtn")
+    for bad in ("http://not a site", "nonsense", "https://"):
+        page.fill("#feedUrl", bad)
+        page.click("#modalActions .primary")
+        page.wait_for_timeout(100)
+        check(f"desktop: “{bad}” isn't taken as an address", "doesn’t look like" in page.locator("#feedError").inner_text() and page.locator("#modal.show").count() == 1)
+        if not page.locator("#modal.show").count():
+            page.click("#addFeedBtn")
     page.fill("#feedUrl", "example.org/feed")
     page.click("#modalActions .primary")
     page.wait_for_selector("#modal.show", state="detached")
@@ -772,6 +779,11 @@ def test_desktop_auto_update(browser):
     page.evaluate("loadPosts()")
     page.wait_for_timeout(1000)
     check("desktop: it doesn't start another one right away", len(api("log")["dispatches"]) == 1, api("log")["dispatches"])
+    page.reload()
+    page.wait_for_selector(".post")
+    other = open_page(ctx)
+    other.wait_for_timeout(1000)
+    check("desktop: neither do a reload or a second tab", len(api("log")["dispatches"]) == 1, api("log")["dispatches"])
     ctx.close()
 
 
