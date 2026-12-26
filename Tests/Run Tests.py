@@ -351,6 +351,37 @@ def test_python_lost_data(site):
         del os.environ["GITHUB_REPOSITORY"]
 
 
+def test_python_open_rss(site):
+    """Open RSS feeds: says who's asking, and waits as long as it's told between checks."""
+    spec = importlib.util.spec_from_file_location("fetch_feeds", os.path.join(REPO, "Fetch Feeds.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    feed = {"title": "Orlando", "url": "https://openrss.org/reddit.com/r/orlando"}
+    calls, answer = [], {}
+
+    def get(url, headers, **_):
+        calls.append(headers["User-Agent"])
+        response = module.requests.Response()
+        response.status_code, response._content = answer["status"], rss("r/orlando", "https://www.reddit.com/r/orlando", [item("Hi", "https://www.reddit.com/1", 1)]).encode()
+        response.headers.update(answer["headers"])
+        return response
+    real, module.requests.get = module.requests.get, get
+    try:
+        answer.update(status=200, headers={"Cache-Control": "public, max-age=3600"})
+        parsed, error, next_check = module.fetch_if_due(feed, {}, 1000)
+        check("python: Open RSS is asked with the reader's own name", calls == [module.OPEN_RSS_AGENT] and len(parsed.entries) == 1, calls)
+        check("python: and checked again when it says to", next_check == 4600, next_check)
+        old = {"url": feed["url"], "error": "", "nextCheck": next_check}
+        check("python: not before then", module.fetch_if_due(feed, old, 4599) == (None, "", 4600) and len(calls) == 1, calls)
+        check("python: but right after", module.fetch_if_due(feed, old, 4600)[0] is not None)
+        answer.update(status=429, headers={"Retry-After": "7200"})
+        check("python: a request to slow down is followed", module.fetch_if_due(feed, {}, 1000)[1:] == ("The website answered with error 429.", 8200))
+        answer.update(status=200, headers={})
+        check("python: other feeds are checked every time", module.fetch_if_due({"title": "", "url": "https://cozy.example/feed"}, {"nextCheck": 9999}, 1000)[2] == 0 and calls[-1] == module.USER_AGENT)
+    finally:
+        module.requests.get = real
+
+
 def test_python_version_stamp(site):
     """Open tabs reload when the version changes, so it only changes with the page's own files."""
     with open(os.path.join(REPO, ".github", "workflows", "Update Feeds.yml"), encoding="utf-8") as handle:

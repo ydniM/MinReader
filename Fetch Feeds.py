@@ -32,6 +32,11 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0 Safari/537.36 MinReader/1.0"
 )
+# Open RSS makes feeds for websites without one, like Reddit. Its rules: say who's
+# asking instead of posing as a browser, and wait as long as it says between checks.
+OPEN_RSS = "openrss.org"
+OPEN_RSS_AGENT = "MinReader/1.0 (+https://github.com/ydniM/MinReader)"
+OPEN_RSS_WAIT = 20 * 60  # seconds between checks, or longer if it asks
 
 # Tags and attributes kept in post text. Anything else (scripts, styles,
 # forms, embeds) is removed, because the post is shown inside the reader.
@@ -183,17 +188,39 @@ def find_feed_link(page_html, page_url):
     return None
 
 
+def is_open_rss(url):
+    return (urlparse(url).hostname or "") == OPEN_RSS
+
+
+def open_rss_wait(headers):
+    """Seconds to leave Open RSS alone, from its answer's headers."""
+    asked = [int(n) for n in re.findall(r"max-age=(\d+)", headers.get("Cache-Control", "")) + re.findall(r"^\d+$", headers.get("Retry-After", ""))]
+    return max([OPEN_RSS_WAIT, *asked])
+
+
 def download(url):
     response = requests.get(
         url,
-        headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"},
+        headers={"User-Agent": OPEN_RSS_AGENT if is_open_rss(url) else USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"},
         timeout=(8, 30),  # seconds to connect, then to answer, so a blocked website doesn't hold up the rest
     )
     response.raise_for_status()
     return response
 
 
-def fetch_feed(feed):
+def fetch_if_due(feed, old, now):
+    """fetch_feed, except that an Open RSS feed is left alone until its wait is
+    over. Returns (parsed feed, error message, time of the next check)."""
+    if not is_open_rss(feed["url"]):
+        return (*fetch_feed(feed), 0)
+    if old.get("url") == feed["url"] and now < old.get("nextCheck", 0):
+        return None, old.get("error", ""), old["nextCheck"]
+    wait = {}
+    parsed, error = fetch_feed(feed, on_answer=lambda headers: wait.update(seconds=open_rss_wait(headers)))
+    return parsed, error, now + wait.get("seconds", OPEN_RSS_WAIT)
+
+
+def fetch_feed(feed, on_answer=lambda headers: None):
     """Returns (parsed feed, error message). Tries a website's advertised feed
     if the address turns out to be a normal web page, and old.reddit.com if
     Reddit refuses the request."""
@@ -207,6 +234,7 @@ def fetch_feed(feed):
                 response = download(re.sub(r"//(www\.)?reddit\.com", "//old.reddit.com", url, count=1))
             else:
                 raise
+        on_answer(response.headers)
         parsed = parse(response.content, response.headers.get("content-type", ""))
         if not parsed.entries and not parsed.feed.get("title"):
             found = find_feed_link(response.text, response.url)
@@ -225,6 +253,8 @@ def fetch_feed(feed):
         return parsed, None
     except requests.HTTPError as error:
         code = error.response.status_code if error.response is not None else "?"
+        if error.response is not None:
+            on_answer(error.response.headers)
         return None, f"The website answered with error {code}."
     except requests.Timeout:
         return None, "The website took too long to answer."
@@ -312,10 +342,11 @@ def main():
     cutoff = now - KEEP_DAYS * 86400
 
     with ThreadPoolExecutor(8) as pool:
-        results = list(pool.map(fetch_feed, feeds))
+        ids = feed_ids(feeds)
+        results = list(pool.map(lambda feed, fid: fetch_if_due(feed, previous_feeds.get(fid, {}), now), feeds, ids))
 
     out_feeds, out_posts, out_content, out_seen = [], [], {}, {}
-    for feed, fid, (parsed, error) in zip(feeds, feed_ids(feeds), results):
+    for feed, fid, (parsed, error, next_check) in zip(feeds, ids, results):
         seen = first_seen.get(fid, {})
         old = previous_feeds.get(fid, {})
         posts = dict(previous_posts.get(fid, {}))
@@ -327,6 +358,8 @@ def main():
             "error": error or "",
             "lastSuccess": old.get("lastSuccess", 0),
         }
+        if next_check:
+            info["nextCheck"] = next_check
         if parsed is not None:
             info["lastSuccess"] = now
             info["site"] = web_url(parsed.feed.get("link"), feed["url"]) or info["site"] or feed["url"]
@@ -357,7 +390,7 @@ def main():
                     "image": image,
                 }
                 content[pid] = body
-        else:
+        elif error:
             print(f"Problem with {info['title']}: {error}")
 
         kept = sorted((p for p in posts.values() if p["date"] >= cutoff), key=lambda p: -p["date"])

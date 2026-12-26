@@ -19,6 +19,9 @@ she asks.
   packages are pinned to exact versions in the workflow. A run stops rather than erase saved
   posts (broken `Feeds.json`, or no cache and the live site failing). `firstSeen` in the index
   dates posts that have no date of their own, so they don't come back as new after 30 days.
+- Reddit ended its own RSS in November 2026, so Reddit feeds come from Open RSS
+  (`openrss.org/reddit.com/r/...`). Its rules: the reader names itself with a contact link
+  (Mindy agreed to that), and waits at least 20 minutes, or as long as it's told, between checks.
 - Files published to Pages are listed in the workflow's `cp` line. A new page file must be
   added there (the tests read that line, so they catch a missing one).
 - The page is static on GitHub Pages. Reading progress and bookmarks sync through the GitHub
