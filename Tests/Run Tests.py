@@ -1156,18 +1156,17 @@ def test_desktop_new_version_reload(browser):
 # ---------- Run ----------
 
 def test_desktop_colors(browser):
-    """The page stays lavender, and a feed's color only fills its badge and label."""
+    """The page keeps its color wash, and a feed's color only fills its badge and label."""
     ctx = new_context(browser)
     page = open_page(ctx)
     bg = lambda sel: page.locator(sel).first.evaluate("e => getComputedStyle(e).backgroundColor")
     badges = page.locator(".badge").evaluate_all("l => l.map(e => getComputedStyle(e).backgroundColor)")
     check("colors: every feed has its own color", len(set(badges)) == len(badges) == 7, badges)
-    seen = {}
-    for sel in ('[data-view="unread"]', '[data-view="bookmarks"]', '.feed-item:has-text("Garden Notes")', '[data-view="all"]'):
-        page.click(sel)
-        seen[sel] = bg("body")
-    check("colors: every list keeps the lavender page", set(seen.values()) == {"rgb(227, 194, 247)"}, seen)
+    wash = page.evaluate("getComputedStyle(document.body).backgroundImage")
+    check("colors: the page has the color wash", wash.count("radial-gradient") == 4, wash)
     row(page, "Garden post 1").click()
+    main = [bg(s) for s in ("#markAllBtn", "#readBtn", "#bookmarkBtn", "#openBtn")]
+    check("colors: each main button has its own color", len(set(main)) == 4, main)
     frame = page.frame_locator("#readerFrame")
     frame.locator("header .title").wait_for()
     color = lambda sel: frame.locator(sel).first.evaluate("e => getComputedStyle(e).backgroundColor")

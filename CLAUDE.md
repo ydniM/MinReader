@@ -86,16 +86,20 @@ she asks.
 
 ## Style
 
-- Redesigned 2026-12-26, drawing on pagebound.co: flat color instead of gradients, Vollkorn
+- Redesigned 2026-12-26, drawing on pagebound.co: Vollkorn
   800/900 for headings, buttons and counts, Hanken Grotesk for everything else (both also in MinKitchen).
-- No clashing colors (Mindy's rule, 2026-12-26). The page is always lavender, her pick for the main
-  color, with white panels. Lime is only the main button, and ink marks anything selected or on.
+- "Sunrise", the direction Mindy picked out of three (2026-12-26): the page is a soft wash of lavender,
+  pink, peach and blue (`--wash`) behind white panels. All one lavender was too much of one color for her.
+  On the phone the top edge is plain lavender to run into the status bar (`theme-color`).
+- Each main button has its own color through `--b`: aqua Mark read and Add feed, lavender read/unread,
+  yellow Bookmark, lime Open. Ink marks the selected list, pale yellow the open post's row, and the list's title has a pink underline.
+- No clashing colors (Mindy's rule).
 - `feedColor` gives each feed one of 8 pastels by its place in `Feeds.json`. They're about as light and
   strong as the lavender (OKLCH lightness 0.865, chroma 0.088; yellow and green a little lighter) and only fill small spots: the feed's badge and label.
   Feed-colored pages and post headers were tried and clashed. Don't bring them back.
 - A post's feed name is a colored tag while unread and plain gray once read.
-- Ink outlines and hard shadows (`2px 3px 0`) are only for things you press, menus and feed badges. Text on a color is always ink, never gray.
-- No gradients, soft shadows, all-caps labels, colored side stripes, or icons above empty messages.
+- Ink outlines and hard shadows (`2px 3px 0`) are only for things you press and menus. Panels and feed badges get the outline alone. Text on a color is always ink, never gray.
+- No other gradients, and no soft shadows, all-caps labels, colored side stripes, or icons above empty messages.
 - Vollkorn sits high in its line, so buttons and counts use `text-box: trim-both` to center it.
 - UI text: full, friendly sentences. No dashes as sentence punctuation.
 - File names use proper capitalization and spaces where possible.

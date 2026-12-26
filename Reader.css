@@ -1,10 +1,12 @@
-/* The page is always lavender, with white panels. Lime marks the main button, ink
-   marks whatever is selected or on, and a feed's color (--c, set by Reader.js) only
-   fills its badge and label. Outlines and hard shadows are only for things you press.
-   Fonts match MinKitchen. */
+/* The page is a soft wash of lavender, pink, peach and blue behind white panels. Each
+   main button has its own color (--b), ink marks whatever is selected, and a feed's
+   color (--c, set by Reader.js) only fills its badge and label. Outlines and hard
+   shadows are for things you press and the panels. Fonts match MinKitchen. */
 :root{
   color-scheme:light;
-  --page:#e3c2f7; --tint:#f3e5fc;
+  --lavender:#e3c2f7; --aqua:#a5f3f5; --yellow:#ffdd80; --pink:#ec7fc6; --tint:#f3e5fc; --picked:#fff0bf;
+  --wash:radial-gradient(70% 75% at 0% 0%,#cdb8f8,transparent 70%),radial-gradient(60% 70% at 62% 0%,#ffb7a1,transparent 72%),
+    radial-gradient(60% 80% at 100% 10%,#ffd98f,transparent 70%),radial-gradient(70% 70% at 0% 100%,#a9dcf0,transparent 72%),#f9c3dd;
   --paper:#fff; --ink:#1c1a1f; --muted:#5e5a63; --line:#e4e1e6; --hover:#f3f1f4;
   --lime:#cdf564; --danger:#ffc1bb; --bad:#a8174a;
   --serif:'Vollkorn',Georgia,'Times New Roman',serif;
@@ -16,7 +18,7 @@
 *{scrollbar-color:rgba(28,26,31,.45) transparent;scrollbar-width:thin}
 /* No gray or blue flash over a whole post when tapping one of its buttons. */
 html{-webkit-tap-highlight-color:transparent;height:100%}
-body{height:100%;color:var(--ink);background:var(--page);font-family:var(--sans);
+body{height:100%;color:var(--ink);background:var(--wash);font-family:var(--sans);
   font-size:16px;line-height:1.45;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input{font:inherit;color:var(--ink)}
@@ -39,23 +41,23 @@ h2,h3,.title,.btn,.group-h,.count,.menu-head{font-family:var(--serif);font-weigh
 .iconbtn.spinning svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:5px 15px;
-  background:var(--paper);border:1.5px solid var(--ink);border-radius:11px;font-size:16px;line-height:1.2;
+  background:var(--b,#fff);border:1.5px solid var(--ink);border-radius:11px;font-size:16px;line-height:1.2;
   box-shadow:2px 3px 0 var(--ink);text-decoration:none;color:var(--ink);white-space:nowrap}
 .btn svg{width:17px;height:17px;flex:none;stroke-width:2.4}
-@media (hover:hover){.btn:not(.on):hover{background:var(--tint)}}
+@media (hover:hover){.btn:hover{background:color-mix(in srgb,var(--b,var(--lavender)) 55%,#fff)}}
 .btn:active{transform:translate(2px,3px);box-shadow:none}
 .btn.small{min-height:36px;padding:4px 12px;font-size:15px}
 .btn .short{display:none}
 /* Vollkorn sits high in its line, so its box is trimmed to the letters to center it. */
 .topbar .title,.count,.group-h,.favicon.letter{text-box:trim-both cap alphabetic}
 .btn span,.sheet-actions .btn{text-box:trim-both cap alphabetic}
-.btn.primary{background:var(--lime)}
-@media (hover:hover){.btn.primary:not(:disabled):hover{background:#b9e63f}}
-.btn.danger{background:var(--danger)}
-@media (hover:hover){.btn.danger:hover{background:#ff9f97}}
-.btn.on{background:var(--ink);color:#fff}
+.btn.primary{--b:var(--lime)}
+.btn.danger{--b:var(--danger)}
+#markAllBtn,#addFeedBtn{--b:var(--aqua)}
+#readBtn{--b:var(--lavender)}
+#bookmarkBtn{--b:var(--yellow)}
 .btn.on svg{fill:currentColor}
-.btn:disabled,.btn[aria-disabled="true"]{color:#77727c;border-color:#aaa5ae;pointer-events:none;box-shadow:none}
+.btn:disabled,.btn[aria-disabled="true"]{--b:#fff;color:#77727c;border-color:#aaa5ae;pointer-events:none;box-shadow:none}
 .linkbtn{font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px;color:inherit}
 @media (hover:hover){.linkbtn:hover{text-decoration-thickness:2px}}
 
@@ -69,10 +71,11 @@ body.resizing iframe{pointer-events:none}
 .col{min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .posts-col,.read-col{border-radius:14px}
 .posts-col{background:var(--paper)}
+.posts-col,.read-col:not(:has(.reader-empty:not([hidden]))){border:1.5px solid var(--ink)}
 .col-head{flex:none;display:flex;align-items:center;gap:8px;padding:14px 14px 14px 18px}
-.posts-col .col-head{border-bottom:1.5px solid var(--ink)}
+.posts-col .col-head{border-bottom:1.5px solid var(--ink);min-height:82px;padding-block:10px}
 .col-head .head-text{flex:1;min-width:0}
-.col-head h2{font-size:25px;line-height:1.1;letter-spacing:-.2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.col-head h2{font-size:25px;line-height:1.1;letter-spacing:-.2px;padding-bottom:7px;text-decoration:underline var(--pink) 4px;text-underline-offset:6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .col-head .sub{font-size:14px}
 .col-head .back{display:none;margin-left:-8px}
 /* A feed's own list has a second button, so this one's label is shorter there. */
@@ -125,7 +128,7 @@ body.resizing iframe{pointer-events:none}
 .post{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;padding:14px 16px 13px 18px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
 @media (hover:hover){.post:hover{background:var(--hover)}}
 .post.held{background:var(--hover)}
-.post.active{background:var(--tint)}
+.post.active{background:var(--picked)}
 .post:focus-visible{outline-offset:-4px}
 .post .txt{min-width:0;grid-column:1 / -1}
 .post.with-thumb .txt{grid-column:1}
@@ -149,10 +152,10 @@ body.resizing iframe{pointer-events:none}
 #moreSentinel{height:1px}
 
 /* Reading column. Until a post is open it's just the page color. */
-.reader-bar{gap:9px;padding:14px 16px;min-height:77px;background:var(--paper);border-bottom:1.5px solid var(--ink)}
+.reader-bar{gap:9px;padding:14px 16px;min-height:82px;background:var(--paper);border-bottom:1.5px solid var(--ink)}
 .read-col:has(.reader-empty:not([hidden])) .reader-bar{visibility:hidden}
 .reader-empty{flex:1;padding:0 40px;font-size:clamp(34px,4vw,56px);line-height:1.05;letter-spacing:-.5px;font-weight:900}
-.reader-frame{border-radius:0 0 14px 14px;flex:1;width:100%;border:0;background:var(--paper);min-height:0}
+.reader-frame{border-radius:0 0 12px 12px;flex:1;width:100%;border:0;background:var(--paper);min-height:0}
 
 /* Pop-up menu */
 .menu{position:fixed;z-index:70;min-width:210px;max-width:290px;background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;
@@ -225,7 +228,7 @@ body.resizing iframe{pointer-events:none}
 .field label{display:block;font-size:15px;font-weight:600;margin-bottom:5px}
 .field input{width:100%;padding:11px 12px;border:1.5px solid var(--ink);border-radius:9px;background:#fff;outline:none;font-size:16px}
 .field input::placeholder{color:#77727c}
-.field input:focus{box-shadow:0 0 0 3px var(--page)}
+.field input:focus{box-shadow:0 0 0 3px var(--lavender)}
 .form-error{color:var(--bad);font-size:15px;font-weight:600;margin-top:6px}
 .sheet-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px;flex-wrap:wrap}
 .sheet-actions .btn{display:block;padding:13px 15px}
@@ -248,17 +251,22 @@ body.resizing iframe{pointer-events:none}
 /* Phones: one column at a time, with a back button */
 @media (max-width:800px){
   :root{--gap:0px;--header-h:54px}
+  /* The top edge is plain lavender, so it runs into the phone's status bar. */
+  body{background:linear-gradient(#d3bbf6,transparent 90px),var(--wash)}
   .topbar{padding:0 8px 0 18px}
   .topbar .title{font-size:25px}
   .layout{display:block;padding:0;position:relative}
   .gutter{display:none}
   .col{position:absolute;inset:0;border-radius:0;display:none}
+  .posts-col,.read-col{background:none}
+  .posts-col,.read-col:not(:has(.reader-empty:not([hidden]))){border:0}
+  .post-scroll{background:var(--paper)}
   .layout[data-pane="feeds"] .feeds-col,
   .layout[data-pane="posts"] .posts-col,
   .layout[data-pane="post"] .read-col{display:flex}
-  /* The bars at the top share the page's color. */
-  .posts-col .col-head,.reader-bar{background:var(--page)}
-  .posts-col .col-head{padding:6px 14px 14px 18px}
+  /* The bars at the top show the page's colors. */
+  .posts-col .col-head,.reader-bar{background:none}
+  .posts-col .col-head{padding:6px 14px 12px 18px;min-height:0}
   .col-head .back{display:grid}
   .views{padding:2px 10px 0}
   .feed-list{padding:0 10px 8px}
