@@ -1169,7 +1169,8 @@ def test_desktop_colors(browser):
     for v in ("all", "unread", "bookmarks"):
         page.click(f'[data-view="{v}"]')
         seen[v] = settled("body")
-    check("colors: All posts, Unread and Bookmarks each color the page", len(set(seen.values())) == 3, seen)
+    check("colors: All posts and Unread are lavender, Bookmarks is yellow",
+          seen == {"all": "rgb(227, 194, 247)", "unread": "rgb(227, 194, 247)", "bookmarks": "rgb(255, 221, 128)"}, seen)
     badges = page.locator(".badge").evaluate_all("l => l.map(e => getComputedStyle(e).backgroundColor)")
     check("colors: every feed has its own color", len(set(badges)) == len(badges) == 7, badges)
     item_ = page.locator(".feed-item", has_text="Garden Notes")

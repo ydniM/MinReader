@@ -67,7 +67,7 @@ function openLink(url) {
 // Every feed has its own color, by its place in Feeds.json. A feed that isn't in
 // the reader anymore (from an old bookmark) gets one from its id.
 const FEED_COLORS = ['#ff8170', '#a9e0e3', '#ffdd80', '#8ca0fa', '#f7a8d0', '#cdf564', '#ebb58a', '#6fc3da', '#e3c2f7'];
-const VIEW_COLORS = { all: '#a9e0e3', unread: '#e3c2f7', bookmarks: '#ffdd80' };
+const VIEW_COLORS = { all: '#e3c2f7', unread: '#e3c2f7', bookmarks: '#ffdd80' };
 function feedColor(id) {
   let n = index ? index.feeds.findIndex((f) => f.id === id) : -1;
   if (n < 0) n = [...String(id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);

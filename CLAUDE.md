@@ -87,8 +87,8 @@ she asks.
 
 - Redesigned 2026-12-26, drawing on pagebound.co: flat color instead of gradients, Vollkorn
   800/900 for headings, buttons and counts, Hanken Grotesk for everything else (both also in MinKitchen).
-- The page is one flat color that says which list is open: `VIEW_COLORS` for All posts, Unread and
-  Bookmarks, the feed's own color for a feed. `feedColor` picks a feed's color by its place in
+- The page is one flat color that says which list is open: `VIEW_COLORS` for All posts and Unread
+  (lavender, the main color Mindy picked) and Bookmarks, the feed's own color for a feed. `feedColor` picks a feed's color by its place in
   `Feeds.json`. An open post's row and header use its feed's color. `showColors` sets all of it,
   plus the phone's status bar.
 - A post's feed name is a colored tag while unread and plain gray once read.
