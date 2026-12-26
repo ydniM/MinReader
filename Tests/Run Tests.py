@@ -787,6 +787,89 @@ def test_desktop_auto_update(browser):
     ctx.close()
 
 
+def test_desktop_every_width(browser):
+    """Nothing in the top bars is cut off or overlaps at any window width, with default and dragged columns."""
+    api("reset", {})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    row(page, "Cozy post 1").click()
+    page.click("#bookmarkBtn")
+    wait_for(lambda: "Bookmarked" in page.locator("#bookmarkBtn").inner_text(), 5)
+    page.evaluate("""() => {
+      window.problems = (width) => {
+        const found = [], shown = (e) => e.getBoundingClientRect().width && getComputedStyle(e).visibility !== 'hidden';
+        for (const pane of width > 800 ? ['post'] : ['feeds', 'posts', 'post']) {
+          $('#layout').dataset.pane = pane;
+          for (const col of [...document.querySelectorAll('.col')].filter(shown)) {
+            const edge = col.getBoundingClientRect().right;
+            for (const e of col.querySelectorAll('button, .btn, h2')) if (shown(e) && e.getBoundingClientRect().right > edge - 4) found.push(`${width}: ${e.id || e.className} is cut off`);
+            const text = col.querySelector('.head-text');
+            if (text && shown(text) && text.clientWidth < 90) found.push(`${width}: the list's name has ${text.clientWidth}px`);
+          }
+        }
+        return found;
+      };
+    }""")
+    for widths in ({}, {"w1": 480, "w2": 760}, {"w1": 180, "w2": 260}):
+        page.evaluate("(w) => { widths = w; view = 'feed:' + index.feeds[0].id; index.feeds[0].title = 'What The Fuck Just Happened Today?'; renderAll(); }", widths)
+        found = []
+        for width in range(320, 1941, 12):
+            page.set_viewport_size({"width": width, "height": 800})
+            page.evaluate("applyWidths()")
+            found += page.evaluate("problems(innerWidth)")
+        check(f"desktop: nothing is cut off from 320 to 1940 wide, columns {widths or 'as they come'}", not found, found[:6])
+    page.set_viewport_size({"width": 1000, "height": 800})
+    page.evaluate("widths = {}; applyWidths()")
+    check("desktop: a long feed name shows whole", page.locator("#viewTitle").evaluate("h => h.scrollHeight <= h.clientHeight + 1"))
+    ctx.close()
+
+
+def test_desktop_scroll_bar(browser):
+    """The thin bar shows while something scrolls, then fades, and takes no room."""
+    api("reset", {})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    bar = lambda: page.evaluate("(({ width, top, height, right }) => ({ width, top, height, right, on: scrollBar.classList.contains('visible') }))(scrollBar.getBoundingClientRect())")
+    page.wait_for_timeout(1200)
+    check("desktop: no scroll bar while nothing scrolls", not bar()["on"])
+    check("desktop: the list gives up no room for one", page.evaluate("$('#postScroll').offsetWidth === $('#postScroll').clientWidth"))
+    page.locator("#postScroll").evaluate("e => { e.scrollTop = 500; }")
+    page.wait_for_timeout(150)
+    half, box = bar(), page.locator("#postScroll").bounding_box()
+    check("desktop: it shows while the posts scroll", half["on"] and half["width"] == 5 and box["x"] < half["right"] <= box["x"] + box["width"], (half, box))
+    page.locator("#postScroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+    page.wait_for_timeout(150)
+    page.locator("#postScroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+    page.wait_for_timeout(150)
+    end = bar()
+    check("desktop: and ends at the bottom", abs(end["top"] + end["height"] - box["y"] - box["height"]) < 2, (end, box))
+    page.wait_for_timeout(1200)
+    check("desktop: and goes away after", not bar()["on"])
+    page.set_viewport_size({"width": 1400, "height": 420})
+    page.locator(".feeds-col").evaluate("e => { e.scrollTop = 60; }")
+    page.wait_for_timeout(150)
+    feeds = page.locator(".feeds-col").bounding_box()
+    check("desktop: the feeds get one too", bar()["on"] and abs(bar()["right"] - feeds["x"] - feeds["width"]) < 6, (bar(), feeds))
+
+    # The open post has no scripts, so its bar is CSS alone.
+    page.evaluate("""showInFrame(frameHTML(index.posts[0], '<p>Text</p>'.repeat(200)))""")
+    frame = page.frame_locator("#readerFrame")
+    frame.locator(".rail i").wait_for(state="attached")
+    page.wait_for_timeout(1500)
+    look = lambda: frame.locator(".rail i").evaluate("e => { const r = e.getBoundingClientRect(); return { opacity: +getComputedStyle(e).opacity, top: r.top, bottom: r.bottom, height: r.height, view: innerHeight, all: document.documentElement.scrollHeight }; }")
+    check("desktop: an open post starts without a bar", look()["opacity"] == 0, look())
+    read = page.locator("#readerFrame").bounding_box()
+    page.mouse.move(read["x"] + 200, read["y"] + 100)
+    page.mouse.wheel(0, 99999)
+    page.wait_for_timeout(600)
+    now = look()
+    check("desktop: scrolling it shows one that reaches the bottom", now["opacity"] > .9 and abs(now["bottom"] - now["view"]) < 2, now)
+    check("desktop: as long as the part you see", abs(now["height"] - max(30, now["view"] ** 2 / now["all"])) < 2, now)
+    page.wait_for_timeout(1500)
+    check("desktop: and it goes away after", look()["opacity"] == 0, look())
+    ctx.close()
+
+
 def test_desktop_mark_read_everywhere(browser):
     """The column's button and every menu agree on what Mark as read does."""
     api("reset", {})

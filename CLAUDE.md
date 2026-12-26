@@ -84,6 +84,12 @@ she asks.
   smaller, for browser tabs. `Icon-Maskable.png` is a full-bleed version with the bookmark scaled to
   80%, so Android's masks don't crop it.
 
+- Scroll bars: the browser's own are hidden. `showScrollBar` places one thin bar beside whatever scrolls and
+  fades it a second later, like MinTools. The post iframe has no scripts, so its bar is CSS alone (`.rail` in
+  `FRAME_CSS`, driven by a scroll timeline). Wide tables and code in a post keep a thin draggable bar.
+- The labels on the top buttons shorten by their column's own width (container queries), not the window's,
+  because the columns can be dragged. `test_desktop_every_width` checks 320 to 1940.
+
 ## Style
 
 - Redesigned 2026-12-26, drawing on pagebound.co: Vollkorn
