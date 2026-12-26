@@ -64,22 +64,14 @@ function openLink(url) {
   if (webUrl(url)) window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-// Every feed has its own color, by its place in Feeds.json. A feed that isn't in
+// Every feed gets a color by its place in Feeds.json. They're all about as
+// light and strong as the page's lavender, so none of them clash with it or with each other. A feed that isn't in
 // the reader anymore (from an old bookmark) gets one from its id.
-const FEED_COLORS = ['#ff8170', '#a9e0e3', '#ffdd80', '#8ca0fa', '#f7a8d0', '#cdf564', '#ebb58a', '#6fc3da', '#e3c2f7'];
-const VIEW_COLORS = { all: '#e3c2f7', unread: '#e3c2f7', bookmarks: '#ffdd80' };
+const FEED_COLORS = ['#ffc1bb', '#89e5e9', '#f9e29c', '#b6d5fe', '#ffbcdb', '#beebb4', '#fec598', '#9ae5c4'];
 function feedColor(id) {
   let n = index ? index.feeds.findIndex((f) => f.id === id) : -1;
   if (n < 0) n = [...String(id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
   return FEED_COLORS[n % FEED_COLORS.length];
-}
-// Colors the page for the open list, and the phone's status bar to match.
-function showColors() {
-  const list = VIEW_COLORS[view] || feedColor(view.slice(5));
-  const post = current ? feedColor(current.feed) : list;
-  document.documentElement.style.setProperty('--flood', list);
-  document.documentElement.style.setProperty('--post-c', post);
-  $('meta[name="theme-color"]').content = isPhone() && $('#layout').dataset.pane === 'post' ? post : list;
 }
 
 function faviconHTML(feed) {
@@ -511,7 +503,6 @@ function setView(v, { push = true } = {}) {
 
 function renderAll() {
   if (view.startsWith('feed:') && index && !feedsById.has(view.slice(5)) && !addingFeeds.has(view.slice(5))) view = 'all';
-  showColors();
   renderFeeds();
   renderPosts();
   renderReaderBar();
@@ -684,18 +675,19 @@ const FRAME_CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400..700;1,400..700&family=Vollkorn:wght@700..900&display=swap');
   html{background:#fff}
   body{margin:0;color:#1c1a1f;font-family:'Hanken Grotesk','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:1.62;overflow-wrap:break-word}
-  header{background:var(--c);padding:26px 40px 30px}
+  header{padding:34px 40px 0}
   .in{max-width:680px;margin:0 auto}
   article{padding:30px 40px 72px}
   .title{display:block;font-family:'Vollkorn',Georgia,serif;font-size:39px;line-height:1.1;font-weight:800;letter-spacing:-.4px;color:inherit;text-decoration:none;text-wrap:balance}
   a.title:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
   .meta{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;margin-top:16px}
-  .meta span:first-child{font-weight:700}
+  .meta{align-items:center}
+  .meta span:first-child{font-weight:600;padding:1px 10px;border-radius:7px;background:var(--c)}
   article a{color:#2742c4;text-underline-offset:3px}
   img,video{max-width:100%;height:auto;border-radius:5px}
   figure{margin:1.4em 0}
   figcaption{font-size:15px;line-height:1.4;color:#5e5a63;margin-top:6px}
-  blockquote{margin:1.4em 0;padding:16px 20px;background:color-mix(in srgb,var(--c) 35%,#fff);border-radius:8px}
+  blockquote{margin:1.4em 0;padding:16px 20px;background:#f3f1f4;border-radius:8px}
   blockquote>:first-child{margin-top:0}
   blockquote>:last-child{margin-bottom:0}
   pre{overflow-x:auto;background:#f3f1f4;padding:14px;border-radius:8px;font-size:15px}
@@ -707,7 +699,7 @@ const FRAME_CSS = `
   .in>:first-child{margin-top:0}
   hr{border:0;border-top:1.5px solid #1c1a1f;margin:2em 0}
   .note{color:#5e5a63}
-  @media (max-width:600px){header{padding:14px 18px 24px}article{padding:22px 18px 56px}.title{font-size:30px}}
+  @media (max-width:600px){header{padding:22px 18px 0}article{padding:22px 18px 56px}.title{font-size:30px}}
 `;
 
 let openToken = 0;
@@ -717,7 +709,6 @@ async function openPost(id) {
   if (!post) return;
   const previous = current;
   current = post;
-  showColors();
   if (view === 'unread') openedHere.add(id);
   document.querySelectorAll('.post.active').forEach((r) => r.classList.remove('active'));
   const row = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`);
@@ -774,12 +765,10 @@ function showPane(pane) {
   const from = layout.dataset.pane;
   if (from === pane) return;
   layout.dataset.pane = pane;
-  showColors();
   if (isPhone() && PANES.indexOf(pane) > PANES.indexOf(from)) history.pushState({ pane }, '');
 }
 window.addEventListener('popstate', (e) => {
   $('#layout').dataset.pane = (e.state && e.state.pane) || 'feeds';
-  showColors();
 });
 // A window that was wide (like a phone held sideways) has no history steps for
 // the columns it opened, so they're added when it gets narrow.

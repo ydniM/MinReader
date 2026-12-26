@@ -1,11 +1,12 @@
-/* The page is one flat color that changes with the list you're in (--flood), and
-   every feed has its own color (--c), both set by Reader.js. Outlines and hard
-   shadows are only for things you press. Fonts match MinKitchen. */
+/* The page is always lavender, with white panels. Lime marks the main button, ink
+   marks whatever is selected or on, and a feed's color (--c, set by Reader.js) only
+   fills its badge and label. Outlines and hard shadows are only for things you press.
+   Fonts match MinKitchen. */
 :root{
   color-scheme:light;
-  --flood:#e3c2f7; --post-c:#e3c2f7;
+  --page:#e3c2f7; --tint:#f3e5fc;
   --paper:#fff; --ink:#1c1a1f; --muted:#5e5a63; --line:#e4e1e6; --hover:#f3f1f4;
-  --lime:#cdf564; --butter:#ffdd80; --pink:#f7a8d0; --bad:#a8174a;
+  --lime:#cdf564; --danger:#ffc1bb; --bad:#a8174a;
   --serif:'Vollkorn',Georgia,'Times New Roman',serif;
   --sans:'Hanken Grotesk','Segoe UI',Roboto,Helvetica,Arial,sans-serif;
   --gap:14px;
@@ -15,13 +16,13 @@
 *{scrollbar-color:rgba(28,26,31,.45) transparent;scrollbar-width:thin}
 /* No gray or blue flash over a whole post when tapping one of its buttons. */
 html{-webkit-tap-highlight-color:transparent;height:100%}
-body{height:100%;color:var(--ink);background:var(--flood);transition:background-color .2s;font-family:var(--sans);
+body{height:100%;color:var(--ink);background:var(--page);font-family:var(--sans);
   font-size:16px;line-height:1.45;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input{font:inherit;color:var(--ink)}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 h2,h3,.title,.btn,.group-h,.count,.menu-head{font-family:var(--serif);font-weight:800;font-variant-numeric:lining-nums}
-::selection{background:var(--butter);color:var(--ink)}
+::selection{background:var(--tint);color:var(--ink)}
 :focus-visible{outline:2.5px solid var(--ink);outline-offset:2px}
 [hidden]{display:none !important}
 
@@ -41,7 +42,7 @@ h2,h3,.title,.btn,.group-h,.count,.menu-head{font-family:var(--serif);font-weigh
   background:var(--paper);border:1.5px solid var(--ink);border-radius:11px;font-size:16px;line-height:1.2;
   box-shadow:2px 3px 0 var(--ink);text-decoration:none;color:var(--ink);white-space:nowrap}
 .btn svg{width:17px;height:17px;flex:none;stroke-width:2.4}
-@media (hover:hover){.btn:hover{background:var(--butter)}}
+@media (hover:hover){.btn:not(.on):hover{background:var(--tint)}}
 .btn:active{transform:translate(2px,3px);box-shadow:none}
 .btn.small{min-height:36px;padding:4px 12px;font-size:15px}
 .btn .short{display:none}
@@ -49,10 +50,10 @@ h2,h3,.title,.btn,.group-h,.count,.menu-head{font-family:var(--serif);font-weigh
 .topbar .title,.count,.group-h,.favicon.letter{text-box:trim-both cap alphabetic}
 .btn span,.sheet-actions .btn{text-box:trim-both cap alphabetic}
 .btn.primary{background:var(--lime)}
-@media (hover:hover){.btn.primary:hover{background:#b9e63f}}
-.btn.danger{background:#ff8170}
-@media (hover:hover){.btn.danger:hover{background:#ff6753}}
-.btn.on{background:var(--butter)}
+@media (hover:hover){.btn.primary:not(:disabled):hover{background:#b9e63f}}
+.btn.danger{background:var(--danger)}
+@media (hover:hover){.btn.danger:hover{background:#ff9f97}}
+.btn.on{background:var(--ink);color:#fff}
 .btn.on svg{fill:currentColor}
 .btn:disabled,.btn[aria-disabled="true"]{color:#77727c;border-color:#aaa5ae;pointer-events:none;box-shadow:none}
 .linkbtn{font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px;color:inherit}
@@ -113,18 +114,18 @@ body.resizing iframe{pointer-events:none}
 .col-foot .linkbtn{font-weight:400;padding-left:4px}
 .sync{font-size:14px;display:flex;align-items:center;gap:7px;padding-left:4px}
 .sync .dot{width:10px;height:10px;border-radius:50%;background:var(--lime);border:1.5px solid var(--ink);flex:none}
-.sync.busy .dot{background:var(--butter)}
+.sync.busy .dot{background:#fff}
 .sync.bad{font-weight:700}
-.sync.bad .dot{background:#ff5a45}
+.sync.bad .dot{background:var(--bad)}
 
 /* Posts column */
-.problem{flex:none;padding:11px 18px;background:var(--butter);font-size:14.5px;overflow-wrap:anywhere}
+.problem{flex:none;padding:11px 18px;background:var(--tint);font-size:14.5px;overflow-wrap:anywhere}
 .post-scroll{flex:1;min-height:0;overflow-y:auto}
 .post-list{list-style:none}
 .post{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;padding:14px 16px 13px 18px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
 @media (hover:hover){.post:hover{background:var(--hover)}}
 .post.held{background:var(--hover)}
-.post.active{background:var(--c);border-bottom-color:var(--c)}
+.post.active{background:var(--tint)}
 .post:focus-visible{outline-offset:-4px}
 .post .txt{min-width:0;grid-column:1 / -1}
 .post.with-thumb .txt{grid-column:1}
@@ -134,34 +135,34 @@ body.resizing iframe{pointer-events:none}
 /* The feed's name is a tag in its color while a post is unread, and plain once it's read. */
 .post .m .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 9px;border-radius:7px;background:var(--c);color:var(--ink);font-weight:600}
 .post .m .ago{white-space:nowrap;flex:none}
-.post .m .bm{width:15px;height:15px;color:var(--ink);fill:var(--butter);flex:none}
+.post .m .bm{width:15px;height:15px;color:var(--ink);fill:currentColor;flex:none}
 .post .thumb{width:76px;height:76px;border-radius:5px;object-fit:cover;flex:none;background:var(--line)}
 .post.read .t{font-weight:400;color:var(--muted)}
 .post.read .m .fname{background:none;color:inherit;font-weight:400;padding:1px 0}
 .post.read .thumb{opacity:.6}
 .post.active .t,.post.active .s,.post.active .m{color:var(--ink)}
 .post.active .t{font-weight:700}
-.post.active .m .fname{padding:1px 9px;background:var(--paper);color:var(--ink);font-weight:600}
+.post.active .m .fname{padding:1px 9px;background:var(--c);color:var(--ink);font-weight:600}
 .post.active .thumb{opacity:1}
 .empty{padding:34px 18px;font:800 23px/1.25 var(--serif)}
 .feed-list .empty{padding:10px;font-size:17px}
 #moreSentinel{height:1px}
 
 /* Reading column. Until a post is open it's just the page color. */
-.reader-bar{gap:9px;padding:14px 16px 10px;background:var(--post-c)}
+.reader-bar{gap:9px;padding:14px 16px;min-height:77px;background:var(--paper);border-bottom:1.5px solid var(--ink)}
 .read-col:has(.reader-empty:not([hidden])) .reader-bar{visibility:hidden}
 .reader-empty{flex:1;padding:0 40px;font-size:clamp(34px,4vw,56px);line-height:1.05;letter-spacing:-.5px;font-weight:900}
-.reader-frame{flex:1;width:100%;border:0;background:var(--paper);min-height:0}
+.reader-frame{border-radius:0 0 14px 14px;flex:1;width:100%;border:0;background:var(--paper);min-height:0}
 
 /* Pop-up menu */
 .menu{position:fixed;z-index:70;min-width:210px;max-width:290px;background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;
   box-shadow:3px 4px 0 var(--ink);padding:5px}
 .menu-item{width:100%;display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:7px;text-align:left;font-size:15px;font-weight:500}
 .menu-item svg{width:17px;height:17px;flex:none}
-.menu-item:hover,.menu-item:focus-visible{background:var(--butter);outline:none}
+.menu-item:hover,.menu-item:focus-visible{background:var(--tint);outline:none}
 .menu-item:disabled{opacity:.45;pointer-events:none}
 .menu-item.danger{color:var(--bad)}
-.menu-item.danger:hover,.menu-item.danger:focus-visible{background:var(--pink);color:var(--ink)}
+.menu-item.danger:hover,.menu-item.danger:focus-visible{background:var(--danger);color:var(--ink)}
 .menu-item:not(.checked) svg:empty{visibility:hidden}
 .menu-sep{height:1px;background:var(--line);margin:5px 0}
 .menu-head{font-size:17px;padding:5px 10px 4px}
@@ -172,7 +173,7 @@ body.resizing iframe{pointer-events:none}
 .sort-dirs{display:flex;gap:3px;padding-right:4px}
 .dir{width:32px;height:32px;border-radius:8px;display:grid;place-items:center}
 .dir svg{width:16px;height:16px;stroke-width:2.4}
-@media (hover:hover){.dir:hover{background:var(--butter)}}
+@media (hover:hover){.dir:hover{background:var(--tint)}}
 .dir.on{background:var(--ink);color:#fff}
 
 /* Quick actions on posts, at the end of the meta line. With a mouse they show on
@@ -182,7 +183,7 @@ body.resizing iframe{pointer-events:none}
 .post-actions button svg{width:17px;height:17px}
 @media (hover:hover){.post-actions button:hover{background:rgba(28,26,31,.13)}}
 .post-actions button:active{background:rgba(28,26,31,.13)}
-.post-actions button.on svg{fill:var(--butter)}
+.post-actions button.on svg{fill:currentColor}
 .feed-list li{position:relative}
 .row-more{display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:28px;border-radius:8px;place-items:center}
 .row-more svg{width:18px;height:18px}
@@ -224,7 +225,7 @@ body.resizing iframe{pointer-events:none}
 .field label{display:block;font-size:15px;font-weight:600;margin-bottom:5px}
 .field input{width:100%;padding:11px 12px;border:1.5px solid var(--ink);border-radius:9px;background:#fff;outline:none;font-size:16px}
 .field input::placeholder{color:#77727c}
-.field input:focus{box-shadow:0 0 0 3px var(--butter)}
+.field input:focus{box-shadow:0 0 0 3px var(--page)}
 .form-error{color:var(--bad);font-size:15px;font-weight:600;margin-top:6px}
 .sheet-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px;flex-wrap:wrap}
 .sheet-actions .btn{display:block;padding:13px 15px}
@@ -255,9 +256,8 @@ body.resizing iframe{pointer-events:none}
   .layout[data-pane="feeds"] .feeds-col,
   .layout[data-pane="posts"] .posts-col,
   .layout[data-pane="post"] .read-col{display:flex}
-  /* The bars at the top share the page's color, and an open post brings its feed's. */
-  .posts-col .col-head{background:var(--flood)}
-  body:has(.layout[data-pane="post"]){--flood:var(--post-c)}
+  /* The bars at the top share the page's color. */
+  .posts-col .col-head,.reader-bar{background:var(--page)}
   .posts-col .col-head{padding:6px 14px 14px 18px}
   .col-head .back{display:grid}
   .views{padding:2px 10px 0}
@@ -267,7 +267,8 @@ body.resizing iframe{pointer-events:none}
   /* On a phone the feed list is its own screen, so nothing in it is "open" yet. */
   .view-btn.active,.feed-item.active{background:none;color:inherit}
   .active .warn-dot{background:var(--ink);color:#fff}
-  .reader-bar{gap:8px;padding:4px 14px 10px 18px}
+  .reader-bar{gap:8px;padding:4px 14px 14px 18px;min-height:0}
+  .reader-frame{border-radius:0}
   .reader-bar .btn{padding:4px 10px;gap:6px}
   .reader-bar .btn .long,#markAllBtn .long{display:none}
   .reader-bar .btn .short,#markAllBtn .short{display:inline}
@@ -288,4 +289,3 @@ body.resizing iframe{pointer-events:none}
 @media (max-width:340px){
   .reader-bar .btn .short,#markAllBtn .short{display:none}
 }
-@media (prefers-reduced-motion:reduce){body{transition:none}}
