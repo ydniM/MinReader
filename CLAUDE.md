@@ -80,7 +80,8 @@ she asks.
 - Keyboard: post rows are focusable (Enter or Space opens, up/down arrows move), the menu
   key or Shift+F10 opens a row's menu, menus take arrow keys, and dialogs make the page
   behind them inert and give focus back when closed.
-- Icons: `Icon-Maskable.png` is a full-bleed version of `Icon.svg` with the card scaled to
+- Icon: a bookmark with the feed symbol on it. `Icon.svg` switches to a simpler drawing at 22px and
+  smaller, for browser tabs. `Icon-Maskable.png` is a full-bleed version with the bookmark scaled to
   80%, so Android's masks don't crop it.
 
 ## Style
