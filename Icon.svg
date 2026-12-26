@@ -1,10 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#e3c2f7"/>
-  <path d="M250 248L268 274" stroke="#1c1a1f" stroke-width="342" stroke-linecap="round"/>
-  <circle cx="250" cy="248" r="164" fill="#cdf564" stroke="#1c1a1f" stroke-width="14"/>
-  <g fill="none" stroke="#1c1a1f" stroke-width="36" stroke-linecap="round">
-    <path d="M184 238a76 76 0 0 1 76 76"/>
-    <path d="M184 168a146 146 0 0 1 146 146"/>
-  </g>
-  <circle cx="192" cy="306" r="25" fill="#1c1a1f"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<style>.tiny{display:none}@media (max-width:22px){.big{display:none}.tiny{display:inline}}</style>
+<rect width="256" height="256" rx="62" fill="#e3c2f7"/>
+<g class="big">
+<path d="M58 34H198V222L128 180L58 222Z" fill="#cdf564" stroke="#1c1a1f" stroke-width="14" stroke-linejoin="round"/>
+<g fill="none" stroke="#1c1a1f" stroke-width="18" stroke-linecap="round"><path d="M92 101a46 46 0 0 1 46 46"/><path d="M92 68a79 79 0 0 1 79 79"/></g>
+<circle cx="97" cy="142" r="14" fill="#1c1a1f"/>
+</g>
+<g class="tiny">
+<path d="M56 24H200V232L128 184L56 232Z" fill="#cdf564" stroke="#1c1a1f" stroke-width="16" stroke-linejoin="round"/>
+<path d="M84 72A76 76 0 0 1 160 148" fill="none" stroke="#1c1a1f" stroke-width="24"/><rect x="80" y="112" width="36" height="36" rx="10" fill="#1c1a1f"/>
+</g>
 </svg>
