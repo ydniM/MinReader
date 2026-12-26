@@ -85,8 +85,17 @@ she asks.
 
 ## Style
 
-- Matches Mindy's Kitchen: Nunito body, Baloo 2 headings, pastel blue/lavender/pink
-  gradients, dark 1px outlines with 2px hard shadows, 16px card radius, accent `#6c6cf2`.
+- Redesigned 2026-12-26, drawing on pagebound.co: flat color instead of gradients, Vollkorn
+  800/900 for headings, buttons and counts, Hanken Grotesk for everything else (both also in MinKitchen).
+- The page is one flat color that says which list is open: `VIEW_COLORS` for All posts, Unread and
+  Bookmarks, the feed's own color for a feed. `feedColor` picks a feed's color by its place in
+  `Feeds.json`. An open post's row and header use its feed's color. `showColors` sets all of it,
+  plus the phone's status bar.
+- A post's feed name is a colored tag while unread and plain gray once read.
+- Ink outlines and hard shadows (`2px 3px 0`) are only for things you press, menus and feed badges. Lime is
+  the main button. Text on a color is always ink, never gray.
+- No gradients, soft shadows, all-caps labels, colored side stripes, or icons above empty messages.
+- Vollkorn sits high in its line, so buttons and counts use `text-box: trim-both` to center it.
 - UI text: full, friendly sentences. No dashes as sentence punctuation.
 - File names use proper capitalization and spaces where possible.
 - Don't over-explain in the UI or README: she knows her own app. The README only covers

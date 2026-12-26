@@ -64,11 +64,32 @@ function openLink(url) {
   if (webUrl(url)) window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-function faviconHTML(feed, cls = 'favicon') {
+// Every feed has its own color, by its place in Feeds.json. A feed that isn't in
+// the reader anymore (from an old bookmark) gets one from its id.
+const FEED_COLORS = ['#ff8170', '#a9e0e3', '#ffdd80', '#8ca0fa', '#f7a8d0', '#cdf564', '#ebb58a', '#6fc3da', '#e3c2f7'];
+const VIEW_COLORS = { all: '#a9e0e3', unread: '#e3c2f7', bookmarks: '#ffdd80' };
+function feedColor(id) {
+  let n = index ? index.feeds.findIndex((f) => f.id === id) : -1;
+  if (n < 0) n = [...String(id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  return FEED_COLORS[n % FEED_COLORS.length];
+}
+// Colors the page for the open list, and the phone's status bar to match.
+function showColors() {
+  const list = VIEW_COLORS[view] || feedColor(view.slice(5));
+  const post = current ? feedColor(current.feed) : list;
+  document.documentElement.style.setProperty('--flood', list);
+  document.documentElement.style.setProperty('--post-c', post);
+  $('meta[name="theme-color"]').content = isPhone() && $('#layout').dataset.pane === 'post' ? post : list;
+}
+
+function faviconHTML(feed) {
+  return `<span class="badge" style="--c:${feedColor(feed.id)}">${faviconImage(feed)}</span>`;
+}
+function faviconImage(feed) {
   const host = hostOf(feed.site) || hostOf(feed.url);
   const letter = esc((feed.title || '?').trim().charAt(0).toUpperCase());
-  if (!host) return `<span class="${cls} letter">${letter}</span>`;
-  return `<img class="${cls}" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64" alt="" loading="lazy" data-letter="${letter}">`;
+  if (!host) return `<span class="favicon letter">${letter}</span>`;
+  return `<img class="favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64" alt="" loading="lazy" data-letter="${letter}">`;
 }
 // A favicon that fails to load turns into the feed's first letter.
 document.addEventListener('error', (e) => {
@@ -490,6 +511,7 @@ function setView(v, { push = true } = {}) {
 
 function renderAll() {
   if (view.startsWith('feed:') && index && !feedsById.has(view.slice(5)) && !addingFeeds.has(view.slice(5))) view = 'all';
+  showColors();
   renderFeeds();
   renderPosts();
   renderReaderBar();
@@ -532,9 +554,9 @@ function postRowHTML(p) {
     ${postsById.has(p.id) ? `<button data-act="read" title="${read ? 'Mark as unread' : 'Mark as read'}" aria-label="${read ? 'Mark as unread' : 'Mark as read'}"><svg viewBox="0 0 24 24">${read ? ICONS.circle : ICONS.check}</svg></button>` : ''}
     <button data-act="bookmark" class="${marked ? 'on' : ''}" title="${marked ? 'Remove bookmark' : 'Bookmark'}" aria-label="${marked ? 'Remove bookmark' : 'Bookmark'}"><svg viewBox="0 0 24 24">${ICONS.bookmark}</svg></button>
     ${webUrl(p.link) ? `<button data-act="open" title="Open original" aria-label="Open original"><svg viewBox="0 0 24 24">${ICONS.open}</svg></button>` : ''}</span>`;
-  return `<li class="post${cls}${thumb ? ' with-thumb' : ''}${current && current.id === p.id ? ' active' : ''}" data-id="${esc(p.id)}" tabindex="0">
+  return `<li class="post${cls}${thumb ? ' with-thumb' : ''}${current && current.id === p.id ? ' active' : ''}" style="--c:${feedColor(p.feed)}" data-id="${esc(p.id)}" tabindex="0">
     <div class="txt"><div class="t">${esc(p.title)}</div>${p.summary ? `<div class="s">${esc(p.summary)}</div>` : ''}</div>${thumb}
-    <div class="m">${faviconHTML(f)}<span class="fname">${esc(f.title)}</span><span class="ago">· ${ago(p.date)}</span>${bm}${actions}</div></li>`;
+    <div class="m"><span class="fname">${esc(f.title)}</span><span class="ago">${ago(p.date)}</span>${bm}${actions}</div></li>`;
 }
 
 function renderPosts() {
@@ -568,8 +590,8 @@ function renderPosts() {
   if (postsLoadError && view !== 'bookmarks') {
     empty.textContent = postsLoadError;
   } else if (!posts.length) {
-    empty.innerHTML = view === 'unread' ? '<div class="big"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div>You’re all caught up.'
-      : view === 'bookmarks' ? '<div class="big"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></div>No bookmarks yet.'
+    empty.innerHTML = view === 'unread' ? 'You’re all caught up.'
+      : view === 'bookmarks' ? 'No bookmarks yet.'
       : index ? 'No posts from the last 30 days.' : 'Loading…';
   }
   empty.hidden = !(postsLoadError && view !== 'bookmarks') && posts.length > 0;
@@ -659,27 +681,33 @@ function refreshCounts() {
 // ---------- Reading a post ----------
 
 const FRAME_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:ital,wght@0,500;0,700;0,800;1,500&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400..700;1,400..700&family=Vollkorn:wght@700..900&display=swap');
   html{background:#fff}
-  body{margin:0;padding:26px 30px 60px;color:#241f19;font-family:'Nunito','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:1.7;font-weight:500;overflow-wrap:break-word}
-  article{max-width:720px;margin:0 auto}
-  .title{display:block;font-family:'Baloo 2','Nunito',sans-serif;font-size:31px;line-height:1.2;font-weight:800;color:#241f19;text-decoration:none;margin-bottom:10px}
-  .title:hover{color:#463bcf}
-  .meta{display:flex;flex-wrap:wrap;gap:4px 0;align-items:center;font-size:14px;color:#5f5648;font-weight:700;padding-bottom:16px;margin-bottom:22px;border-bottom:2px dashed #e7dcc6}
-  .meta span:not(:last-child)::after{content:"\\2022";margin:0 9px;opacity:.5}
-  a{color:#463bcf;text-underline-offset:2px}
-  img,video{max-width:100%;height:auto;border-radius:10px}
-  figure{margin:1.2em 0}
-  figcaption{font-size:14px;color:#5f5648;margin-top:6px}
-  blockquote{margin:1.2em 0;padding:4px 18px;border-left:4px solid #6c6cf2;background:#f6f4ff;border-radius:0 10px 10px 0}
-  pre{overflow-x:auto;background:#f6f4ff;padding:12px;border-radius:10px;font-size:14px}
+  body{margin:0;color:#1c1a1f;font-family:'Hanken Grotesk','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:1.62;overflow-wrap:break-word}
+  header{background:var(--c);padding:26px 40px 30px}
+  .in{max-width:680px;margin:0 auto}
+  article{padding:30px 40px 72px}
+  .title{display:block;font-family:'Vollkorn',Georgia,serif;font-size:39px;line-height:1.1;font-weight:800;letter-spacing:-.4px;color:inherit;text-decoration:none;text-wrap:balance}
+  a.title:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
+  .meta{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;margin-top:16px}
+  .meta span:first-child{font-weight:700}
+  article a{color:#2742c4;text-underline-offset:3px}
+  img,video{max-width:100%;height:auto;border-radius:5px}
+  figure{margin:1.4em 0}
+  figcaption{font-size:15px;line-height:1.4;color:#5e5a63;margin-top:6px}
+  blockquote{margin:1.4em 0;padding:16px 20px;background:color-mix(in srgb,var(--c) 35%,#fff);border-radius:8px}
+  blockquote>:first-child{margin-top:0}
+  blockquote>:last-child{margin-bottom:0}
+  pre{overflow-x:auto;background:#f3f1f4;padding:14px;border-radius:8px;font-size:15px}
   code{font-size:.9em}
   table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}
-  td,th{border:1px solid #e7dcc6;padding:6px 9px}
-  h1,h2,h3,h4{font-family:'Baloo 2','Nunito',sans-serif;line-height:1.25}
-  hr{border:0;border-top:2px dashed #e7dcc6}
-  .note{color:#5f5648;font-style:italic}
-  @media (max-width:600px){body{padding:18px 18px 48px;font-size:17px}.title{font-size:26px}}
+  td,th{border:1px solid #c9c5cc;padding:6px 9px}
+  h1,h2,h3,h4{font-family:'Vollkorn',Georgia,serif;font-weight:800;line-height:1.2;margin:1.5em 0 .5em}
+  h1{font-size:30px}h2{font-size:27px}h3{font-size:23px}h4{font-size:20px}
+  .in>:first-child{margin-top:0}
+  hr{border:0;border-top:1.5px solid #1c1a1f;margin:2em 0}
+  .note{color:#5e5a63}
+  @media (max-width:600px){header{padding:14px 18px 24px}article{padding:22px 18px 56px}.title{font-size:30px}}
 `;
 
 let openToken = 0;
@@ -689,6 +717,7 @@ async function openPost(id) {
   if (!post) return;
   const previous = current;
   current = post;
+  showColors();
   if (view === 'unread') openedHere.add(id);
   document.querySelectorAll('.post.active').forEach((r) => r.classList.remove('active'));
   const row = document.querySelector(`.post[data-id="${CSS.escape(id)}"]`);
@@ -731,8 +760,8 @@ function frameHTML(post, body) {
   const meta = [f.title, post.author, fullDate(post.date)].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('');
   const title = webUrl(post.link) ? `<a class="title" href="${esc(post.link)}">${esc(post.title)}</a>` : `<div class="title">${esc(post.title)}</div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><meta name="referrer" content="no-referrer">
-    <meta name="viewport" content="width=device-width, initial-scale=1"><style>${FRAME_CSS}</style></head>
-    <body><article>${title}<div class="meta">${meta}</div>${body}</article></body></html>`;
+    <meta name="viewport" content="width=device-width, initial-scale=1"><style>${FRAME_CSS}:root{--c:${feedColor(post.feed)}}</style></head>
+    <body><header><div class="in">${title}<div class="meta">${meta}</div></div></header><article><div class="in">${body}</div></article></body></html>`;
 }
 
 // ---------- Phone panes ----------
@@ -745,10 +774,12 @@ function showPane(pane) {
   const from = layout.dataset.pane;
   if (from === pane) return;
   layout.dataset.pane = pane;
+  showColors();
   if (isPhone() && PANES.indexOf(pane) > PANES.indexOf(from)) history.pushState({ pane }, '');
 }
 window.addEventListener('popstate', (e) => {
   $('#layout').dataset.pane = (e.state && e.state.pane) || 'feeds';
+  showColors();
 });
 // A window that was wide (like a phone held sideways) has no history steps for
 // the columns it opened, so they're added when it gets narrow.

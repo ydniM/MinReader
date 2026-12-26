@@ -1155,6 +1155,56 @@ def test_desktop_new_version_reload(browser):
 
 # ---------- Run ----------
 
+def test_desktop_colors(browser):
+    """The page takes the open list's color, and an open post takes its feed's."""
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    bg = lambda sel: page.locator(sel).first.evaluate("e => getComputedStyle(e).backgroundColor")
+
+    def settled(sel):
+        page.wait_for_timeout(350)  # the page's color fades in
+        return bg(sel)
+
+    seen = {}
+    for v in ("all", "unread", "bookmarks"):
+        page.click(f'[data-view="{v}"]')
+        seen[v] = settled("body")
+    check("colors: All posts, Unread and Bookmarks each color the page", len(set(seen.values())) == 3, seen)
+    badges = page.locator(".badge").evaluate_all("l => l.map(e => getComputedStyle(e).backgroundColor)")
+    check("colors: every feed has its own color", len(set(badges)) == len(badges) == 7, badges)
+    item_ = page.locator(".feed-item", has_text="Garden Notes")
+    garden = item_.locator(".badge").evaluate("e => getComputedStyle(e).backgroundColor")
+    item_.click()
+    check("colors: a feed's list colors the page like its badge", settled("body") == garden, garden)
+    page.click('[data-view="all"]')
+    row(page, "Garden post 1").click()
+    page.mouse.move(5, 5)
+    page.frame_locator("#readerFrame").locator("header .title").wait_for()
+    head = page.frame_locator("#readerFrame").locator("header").evaluate("e => getComputedStyle(e).backgroundColor")
+    check("colors: the open post, its row and its buttons match its feed", bg(".post.active") == bg(".reader-bar") == head == garden,
+          (bg(".post.active"), bg(".reader-bar"), head, garden))
+    check("colors: the page keeps the list's color while a post is open", settled("body") == seen["all"])
+    check("colors: no page errors", not page.errors, page.errors)
+    ctx.close()
+
+
+def test_phone_status_bar_color(browser):
+    ctx = new_context(browser, phone=True)
+    page = open_page(ctx)
+    theme = lambda: page.locator('meta[name="theme-color"]').get_attribute("content")
+    in_list = theme()
+    row(page, "Math:").locator(".t").tap()
+    page.wait_for_selector('.layout[data-pane="post"]')
+    in_post = theme()
+    check("phone: the status bar matches the open post's feed", in_post != in_list and in_post == page.evaluate("feedColor(current.feed)"), (in_list, in_post))
+    page.wait_for_timeout(350)
+    check("phone: the top of the page matches too", page.evaluate("getComputedStyle(document.body).backgroundColor === getComputedStyle(document.querySelector('.reader-bar')).backgroundColor"))
+    page.go_back()
+    page.wait_for_selector('.layout[data-pane="posts"]')
+    check("phone: going back brings the list's color back", theme() == in_list, theme())
+    ctx.close()
+
+
 def main():
     if not ONLY and os.path.isdir(SHOTS):
         shutil.rmtree(SHOTS)

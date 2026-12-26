@@ -1,195 +1,200 @@
-/* Colors, fonts and shapes match Mindy's Kitchen. */
+/* The page is one flat color that changes with the list you're in (--flood), and
+   every feed has its own color (--c), both set by Reader.js. Outlines and hard
+   shadows are only for things you press. Fonts match MinKitchen. */
 :root{
   color-scheme:light;
-  --card:#ffffff; --ink:#241f19; --muted:#5f5648; --line:#e7dcc6; --edge:#241f19;
-  --accent:#6c6cf2; --accent-soft:#e5e5fd; --accent-ink:#463bcf;
-  --lime:#c2e85c; --warn-bg:#ffd23d; --out-bg:#f78aa2; --out-ink:#b02a56;
-  --shadow:2px 2px 0 var(--edge);
-  --radius:16px;
+  --flood:#e3c2f7; --post-c:#e3c2f7;
+  --paper:#fff; --ink:#1c1a1f; --muted:#5e5a63; --line:#e4e1e6; --hover:#f3f1f4;
+  --lime:#cdf564; --butter:#ffdd80; --pink:#f7a8d0; --bad:#a8174a;
+  --serif:'Vollkorn',Georgia,'Times New Roman',serif;
+  --sans:'Hanken Grotesk','Segoe UI',Roboto,Helvetica,Arial,sans-serif;
   --gap:14px;
-  --header-h:60px;
+  --header-h:58px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--accent);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
-*{scrollbar-color:var(--accent) transparent;scrollbar-width:thin}
+*{scrollbar-color:rgba(28,26,31,.45) transparent;scrollbar-width:thin}
 /* No gray or blue flash over a whole post when tapping one of its buttons. */
-html{-webkit-tap-highlight-color:transparent;height:100%;background:linear-gradient(165deg,#d8eef4 0%,#e6e1fb 46%,#fbe2f0 100%) fixed}
-body{height:100%;color:var(--ink);font-family:'Nunito','Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
-  font-size:16px;line-height:1.45;font-weight:600;display:flex;flex-direction:column;overflow:hidden}
+html{-webkit-tap-highlight-color:transparent;height:100%}
+body{height:100%;color:var(--ink);background:var(--flood);transition:background-color .2s;font-family:var(--sans);
+  font-size:16px;line-height:1.45;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input{font:inherit;color:var(--ink)}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-h1,h2,h3,.topbar .title{font-family:'Baloo 2','Nunito',sans-serif;letter-spacing:.2px}
-::selection{background:var(--accent-soft);color:var(--accent-ink)}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h2,h3,.title,.btn,.group-h,.count,.menu-head{font-family:var(--serif);font-weight:800;font-variant-numeric:lining-nums}
+::selection{background:var(--butter);color:var(--ink)}
+:focus-visible{outline:2.5px solid var(--ink);outline-offset:2px}
 [hidden]{display:none !important}
 
 /* Header */
-.topbar{flex:none;height:var(--header-h);display:flex;align-items:center;gap:11px;padding:0 16px;
-  background:linear-gradient(110deg,#c3d4f7 0%,#dcc9f4 55%,#f6cde3 100%);border-bottom:2px solid var(--edge)}
-.topbar .title{font-size:21px;font-weight:800;letter-spacing:.4px;flex:1;white-space:nowrap}
-.brandicon{width:34px;height:34px;display:grid;place-items:center;background:#fff;border:1px solid var(--edge);border-radius:11px;flex:none}
-.brandicon svg{width:19px;height:19px;color:var(--accent);stroke-width:2.6}
-.topbar .updated{font-size:13px;color:var(--muted);white-space:nowrap}
+.topbar{flex:none;height:var(--header-h);display:flex;align-items:center;gap:8px;padding:0 14px 0 26px}
+.topbar .title{font-size:27px;font-weight:900;letter-spacing:-.3px;flex:1;white-space:nowrap}
+.topbar .updated{font-size:14px;white-space:nowrap}
 
 /* Buttons. Hover colors only apply with a mouse, since a tap on a phone
    leaves the button "hovered" until the next tap. */
-.iconbtn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;color:var(--ink)}
+.iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}
 .iconbtn svg{width:21px;height:21px}
-@media (hover:hover){.iconbtn:hover{background:rgba(36,31,25,.07)}}
+@media (hover:hover){.iconbtn:hover{background:rgba(28,26,31,.1)}}
 .iconbtn.spinning svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:7px 14px;
-  background:var(--card);border:1px solid var(--edge);border-radius:12px;color:var(--ink);font-size:15px;font-weight:800;
-  box-shadow:var(--shadow);text-decoration:none;white-space:nowrap;transition:background .12s}
-.btn svg{width:18px;height:18px;flex:none;stroke-width:2.4}
-@media (hover:hover){.btn:hover{background:var(--accent-soft)}}
-.btn:active{transform:translate(2px,2px);box-shadow:none}
-.btn.small{min-height:36px;padding:5px 11px;font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:5px 15px;
+  background:var(--paper);border:1.5px solid var(--ink);border-radius:11px;font-size:16px;line-height:1.2;
+  box-shadow:2px 3px 0 var(--ink);text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn svg{width:17px;height:17px;flex:none;stroke-width:2.4}
+@media (hover:hover){.btn:hover{background:var(--butter)}}
+.btn:active{transform:translate(2px,3px);box-shadow:none}
+.btn.small{min-height:36px;padding:4px 12px;font-size:15px}
 .btn .short{display:none}
-.btn.primary{background:var(--accent);color:#fff}
-@media (hover:hover){.btn.primary:hover{background:var(--accent-ink)}}
-.btn.danger{background:var(--out-bg)}
-@media (hover:hover){.btn.danger:hover{background:#f56a8b}}
-.btn.on{background:var(--warn-bg)}
+/* Vollkorn sits high in its line, so its box is trimmed to the letters to center it. */
+.topbar .title,.count,.group-h,.favicon.letter{text-box:trim-both cap alphabetic}
+.btn span,.sheet-actions .btn{text-box:trim-both cap alphabetic}
+.btn.primary{background:var(--lime)}
+@media (hover:hover){.btn.primary:hover{background:#b9e63f}}
+.btn.danger{background:#ff8170}
+@media (hover:hover){.btn.danger:hover{background:#ff6753}}
+.btn.on{background:var(--butter)}
 .btn.on svg{fill:currentColor}
-.btn:disabled,.btn[aria-disabled="true"]{opacity:.45;pointer-events:none;box-shadow:none}
-.linkbtn{color:var(--accent-ink);font-weight:800;font-size:13.5px;text-decoration:underline;text-underline-offset:2px}
-.linkbtn:hover{color:var(--accent)}
+.btn:disabled,.btn[aria-disabled="true"]{color:#77727c;border-color:#aaa5ae;pointer-events:none;box-shadow:none}
+.linkbtn{font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px;color:inherit}
+@media (hover:hover){.linkbtn:hover{text-decoration-thickness:2px}}
 
-/* Three columns */
-.layout{--w1:270px;--w2:410px;flex:1;min-height:0;display:grid;grid-template-columns:var(--w1) var(--gap) var(--w2) var(--gap) minmax(0,1fr);padding:var(--gap)}
+/* Three columns: the feeds sit straight on the color, the posts and the open post on white. */
+.layout{--w1:270px;--w2:410px;flex:1;min-height:0;display:grid;grid-template-columns:var(--w1) var(--gap) var(--w2) var(--gap) minmax(0,1fr);padding:0 var(--gap) var(--gap)}
 .gutter{position:relative;cursor:col-resize;touch-action:none}
-.gutter::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:48px;margin:-24px 0 0 -2px;border-radius:4px;background:var(--accent);opacity:0;transition:opacity .15s}
-.gutter:hover::after,.gutter.active::after{opacity:.7}
+.gutter::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:48px;margin:-24px 0 0 -2px;border-radius:4px;background:var(--ink);opacity:0;transition:opacity .15s}
+.gutter:hover::after,.gutter.active::after{opacity:1}
 body.resizing,body.resizing *{cursor:col-resize !important;user-select:none}
 body.resizing iframe{pointer-events:none}
-.col{background:linear-gradient(155deg,#ffffff 0%,#f8f4ff 100%);border:1px solid var(--edge);border-radius:var(--radius);
-  box-shadow:var(--shadow);min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.col-head{flex:none;display:flex;align-items:center;gap:8px;padding:11px 12px 11px 16px;border-bottom:1px solid var(--edge);
-  background:linear-gradient(110deg,#eef2fd 0%,#f3ecfc 55%,#fdf0f7 100%)}
+.col{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.posts-col,.read-col{border-radius:14px}
+.posts-col{background:var(--paper)}
+.col-head{flex:none;display:flex;align-items:center;gap:8px;padding:14px 14px 14px 18px}
+.posts-col .col-head{border-bottom:1.5px solid var(--ink)}
 .col-head .head-text{flex:1;min-width:0}
-.col-head h2{font-size:20px;font-weight:800;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-.col-head .sub{color:var(--muted);font-size:13.5px}
+.col-head h2{font-size:25px;line-height:1.1;letter-spacing:-.2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.col-head .sub{font-size:14px}
 .col-head .back{display:none;margin-left:-8px}
+/* A feed's own list has a second button, so this one's label is shorter there. */
+.col-head:has(#moreFeedBtn:not([hidden])) #markAllBtn .long{display:none}
+.col-head:has(#moreFeedBtn:not([hidden])) #markAllBtn .short{display:inline}
 .spacer{flex:1}
 
 /* Feeds column */
-.views{flex:none;padding:10px 8px 4px;display:flex;flex-direction:column;gap:2px}
-.view-btn,.feed-item{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;text-align:left;
-  border:1px solid transparent;font-size:15px;font-weight:700}
-.view-btn svg{width:19px;height:19px;flex:none;color:var(--accent)}
-@media (hover:hover){.view-btn:hover,.feed-item:hover{background:rgba(108,108,242,.08)}}
-.view-btn.active,.feed-item.active{background:var(--accent-soft);border-color:var(--edge);box-shadow:1.5px 1.5px 0 var(--edge)}
+.views{flex:none;padding:2px 4px 0;display:flex;flex-direction:column;gap:2px}
+.view-btn,.feed-item{width:100%;display:flex;align-items:center;gap:11px;padding:6px 12px 6px 8px;border-radius:11px;text-align:left;min-height:40px;font-size:16px}
+.view-btn{font-weight:600}
+.view-btn svg{width:20px;height:20px;margin:0 4px;flex:none}
+@media (hover:hover){.view-btn:hover,.feed-item:hover{background:rgba(28,26,31,.1)}}
+.view-btn.active,.feed-item.active{background:var(--ink);color:#fff}
+.view-btn.active:focus-visible,.feed-item.active:focus-visible{outline-color:#fff;outline-offset:-4px}
 .view-btn .nm,.feed-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.count{font-size:12px;font-weight:800;padding:1px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);
-  border:1px solid var(--edge);box-shadow:1px 1px 0 var(--edge);flex:none}
+.count{font-size:16px;flex:none}
 .count:empty{display:none}
-.active .count{background:#fff}
-.group-h{flex:none;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
-.feeds-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 10px 8px 18px}
-.sortbtn{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;color:var(--muted);font-size:12.5px;font-weight:800}
+.feeds-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 8px 6px 14px}
+.group-h{font-size:19px}
+.sortbtn{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;font-size:14px;font-weight:600}
 .sortbtn svg{width:15px;height:15px}
-@media (hover:hover){.sortbtn:hover{background:rgba(108,108,242,.1);color:var(--accent-ink)}}
+@media (hover:hover){.sortbtn:hover{background:rgba(28,26,31,.1)}}
 .feed-list,.post-list,.views{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .feed-list.sorting,.feed-list.sorting *{cursor:grabbing}
 .feed-list li.dragging{position:relative;z-index:2}
-.feed-list li.dragging .feed-item{background:#fff;border-color:var(--edge);box-shadow:3px 3px 0 var(--accent);transform:scale(1.02)}
-.held .feed-item,.post.held,.view-btn.held{background:var(--accent-soft)}
-.feed-list{list-style:none;padding:0 8px 8px;flex:1;min-height:0;overflow-y:auto}
-.feed-item{font-weight:600}
-.feed-item.has-unread{font-weight:800}
-.favicon{width:20px;height:20px;border-radius:6px;flex:none;object-fit:contain;background:#fff}
-.favicon.letter{display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff;background:var(--accent);border:1px solid var(--edge)}
-.warn-dot{width:20px;height:20px;border-radius:50%;background:var(--warn-bg);border:1px solid var(--edge);display:grid;place-items:center;
-  font-size:12px;font-weight:800;flex:none}
-.col-foot{flex:none;padding:12px 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;align-items:flex-start;gap:9px}
-.col-foot .btn{width:100%}
-.sync{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}
-.sync .dot{width:9px;height:9px;border-radius:50%;background:var(--lime);border:1px solid var(--edge)}
-.sync.busy .dot{background:var(--warn-bg)}
-.sync.bad{color:var(--out-ink)}
-.sync.bad .dot{background:var(--out-bg)}
+.feed-list li.dragging .feed-item{background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink),2px 3px 0 var(--ink)}
+.held .feed-item:not(.active),.view-btn.held:not(.active){background:rgba(28,26,31,.16)}
+.feed-list{list-style:none;padding:0 4px 8px;flex:1;min-height:0;overflow-y:auto}
+.feed-item.has-unread{font-weight:600}
+/* Each feed's icon sits on a badge in that feed's color. */
+.badge{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--c);border:1.5px solid var(--ink);color:var(--ink)}
+.favicon{width:16px;height:16px;border-radius:3px;object-fit:contain}
+.favicon.letter{display:grid;place-items:center;font:800 15px/1 var(--serif)}
+.warn-dot{width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.active .warn-dot{background:#fff;color:var(--ink)}
+.col-foot{flex:none;padding:12px 6px 6px 4px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.col-foot .btn{width:100%;margin-bottom:5px}
+.col-foot .linkbtn{font-weight:400;padding-left:4px}
+.sync{font-size:14px;display:flex;align-items:center;gap:7px;padding-left:4px}
+.sync .dot{width:10px;height:10px;border-radius:50%;background:var(--lime);border:1.5px solid var(--ink);flex:none}
+.sync.busy .dot{background:var(--butter)}
+.sync.bad{font-weight:700}
+.sync.bad .dot{background:#ff5a45}
 
 /* Posts column */
-.problem{flex:none;margin:10px 12px 0;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:#fff6cf;font-size:14px}
+.problem{flex:none;padding:11px 18px;background:var(--butter);font-size:14.5px;overflow-wrap:anywhere}
 .post-scroll{flex:1;min-height:0;overflow-y:auto}
 .post-list{list-style:none}
-.post{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
-@media (hover:hover){.post:hover{background:rgba(108,108,242,.06)}}
-.post.active{background:var(--accent-soft);box-shadow:inset 4px 0 0 var(--accent)}
-.post:focus-visible{outline-offset:-3px}
+.post{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;padding:14px 16px 13px 18px;border-bottom:1px solid var(--line);cursor:pointer;position:relative}
+@media (hover:hover){.post:hover{background:var(--hover)}}
+.post.held{background:var(--hover)}
+.post.active{background:var(--c);border-bottom-color:var(--c)}
+.post:focus-visible{outline-offset:-4px}
 .post .txt{min-width:0;grid-column:1 / -1}
 .post.with-thumb .txt{grid-column:1}
-.post .t{font-size:16px;font-weight:800;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.post .s{color:var(--muted);font-size:13.5px;font-weight:500;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.post .m{grid-column:1 / -1;display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;color:var(--muted);font-weight:700;min-width:0}
-.post .m .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.post .t{font-size:16.5px;font-weight:700;line-height:1.28;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.post .s{color:var(--muted);font-size:14.5px;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.post .m{grid-column:1 / -1;display:flex;align-items:center;gap:8px;margin-top:9px;font-size:13.5px;color:var(--muted);min-width:0}
+/* The feed's name is a tag in its color while a post is unread, and plain once it's read. */
+.post .m .fname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 9px;border-radius:7px;background:var(--c);color:var(--ink);font-weight:600}
 .post .m .ago{white-space:nowrap;flex:none}
-.post .m .favicon{width:16px;height:16px;border-radius:4px}
-.post .m .favicon.letter{font-size:9px}
-.post .m .bm{width:14px;height:14px;color:#c99500;fill:var(--warn-bg);flex:none}
-.post .thumb{width:68px;height:68px;border-radius:10px;border:1px solid var(--edge);object-fit:cover;flex:none;background:#f3eefc}
-.post.unread .t::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);
-  border:1px solid var(--edge);margin-right:7px;vertical-align:2px}
-.post.read .t{font-weight:600;color:var(--muted)}
+.post .m .bm{width:15px;height:15px;color:var(--ink);fill:var(--butter);flex:none}
+.post .thumb{width:76px;height:76px;border-radius:5px;object-fit:cover;flex:none;background:var(--line)}
+.post.read .t{font-weight:400;color:var(--muted)}
+.post.read .m .fname{background:none;color:inherit;font-weight:400;padding:1px 0}
 .post.read .thumb{opacity:.6}
-.post.read .s{opacity:.8}
-.empty{text-align:center;color:var(--muted);padding:46px 24px;font-size:15px}
-.empty .big{width:60px;height:60px;margin:0 auto 12px;color:#b7b7ee}
-.empty .big svg{width:60px;height:60px;stroke-width:1.6}
+.post.active .t,.post.active .s,.post.active .m{color:var(--ink)}
+.post.active .t{font-weight:700}
+.post.active .m .fname{padding:1px 9px;background:var(--paper);color:var(--ink);font-weight:600}
+.post.active .thumb{opacity:1}
+.empty{padding:34px 18px;font:800 23px/1.25 var(--serif)}
+.feed-list .empty{padding:10px;font-size:17px}
 #moreSentinel{height:1px}
 
-/* Reading column */
-.reader-bar{gap:8px;padding-left:12px;flex-wrap:wrap}
-.reader-empty{flex:1;display:flex;flex-direction:column;justify-content:center}
-.reader-frame{flex:1;width:100%;border:0;background:#fff;min-height:0}
+/* Reading column. Until a post is open it's just the page color. */
+.reader-bar{gap:9px;padding:14px 16px 10px;background:var(--post-c)}
+.read-col:has(.reader-empty:not([hidden])) .reader-bar{visibility:hidden}
+.reader-empty{flex:1;padding:0 40px;font-size:clamp(34px,4vw,56px);line-height:1.05;letter-spacing:-.5px;font-weight:900}
+.reader-frame{flex:1;width:100%;border:0;background:var(--paper);min-height:0}
 
 /* Pop-up menu */
-.menu{position:fixed;z-index:70;min-width:210px;max-width:290px;background:var(--card);border:1px solid var(--edge);border-radius:14px;
-  box-shadow:3px 3px 0 var(--edge);padding:6px}
-.menu-item{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;text-align:left;font-size:14.5px;font-weight:700}
-.menu-item svg{width:17px;height:17px;flex:none;color:var(--accent)}
-.menu-item:hover,.menu-item:focus-visible{background:var(--accent-soft);outline:none}
-.menu-item:disabled{opacity:.4;pointer-events:none}
-.menu-item.danger,.menu-item.danger svg{color:var(--out-ink)}
-.menu-item.danger:hover{background:#fde4ea}
+.menu{position:fixed;z-index:70;min-width:210px;max-width:290px;background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;
+  box-shadow:3px 4px 0 var(--ink);padding:5px}
+.menu-item{width:100%;display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:7px;text-align:left;font-size:15px;font-weight:500}
+.menu-item svg{width:17px;height:17px;flex:none}
+.menu-item:hover,.menu-item:focus-visible{background:var(--butter);outline:none}
+.menu-item:disabled{opacity:.45;pointer-events:none}
+.menu-item.danger{color:var(--bad)}
+.menu-item.danger:hover,.menu-item.danger:focus-visible{background:var(--pink);color:var(--ink)}
 .menu-item:not(.checked) svg:empty{visibility:hidden}
-.menu-sep{height:1px;background:var(--line);margin:5px 6px}
-.menu-head{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);padding:6px 10px 4px}
+.menu-sep{height:1px;background:var(--line);margin:5px 0}
+.menu-head{font-size:17px;padding:5px 10px 4px}
 
 /* Sort menu */
 .sort-row{display:flex;align-items:center;gap:4px}
 .sort-row .menu-item{flex:1}
 .sort-dirs{display:flex;gap:3px;padding-right:4px}
-.dir{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--muted);border:1px solid transparent}
+.dir{width:32px;height:32px;border-radius:8px;display:grid;place-items:center}
 .dir svg{width:16px;height:16px;stroke-width:2.4}
-@media (hover:hover){.dir:hover{background:var(--accent-soft);color:var(--accent-ink)}}
-.dir.on{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--edge);box-shadow:1px 1px 0 var(--edge)}
+@media (hover:hover){.dir:hover{background:var(--butter)}}
+.dir.on{background:var(--ink);color:#fff}
 
 /* Quick actions on posts, at the end of the meta line. With a mouse they show on
    hover; the negative margins keep the post the same height when they appear. */
 .post-actions{display:none;flex:none;gap:2px;margin:-5px -6px -5px auto}
-.post-actions button{width:28px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--muted)}
-.post-actions button svg{width:16px;height:16px;stroke-width:2.2}
-@media (hover:hover){.post-actions button:hover{background:var(--accent-soft);color:var(--accent-ink)}}
-.post-actions button:active{background:var(--accent-soft);color:var(--accent-ink)}
-.post-actions button.on{color:#c99500}
-.post-actions button.on svg{fill:var(--warn-bg)}
+.post-actions button{width:29px;height:27px;border-radius:7px;display:grid;place-items:center;color:var(--ink)}
+.post-actions button svg{width:17px;height:17px}
+@media (hover:hover){.post-actions button:hover{background:rgba(28,26,31,.13)}}
+.post-actions button:active{background:rgba(28,26,31,.13)}
+.post-actions button.on svg{fill:var(--butter)}
 .feed-list li{position:relative}
-.row-more{display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:28px;border-radius:8px;
-  place-items:center;color:var(--ink);background:#fff;border:1px solid var(--edge)}
-.row-more svg{width:17px;height:17px}
-@media (hover:hover){.row-more:hover{background:var(--accent-soft)}}
+.row-more{display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:28px;border-radius:8px;place-items:center}
+.row-more svg{width:18px;height:18px}
+.feed-item.active + .row-more{color:#fff}
+@media (hover:hover){.row-more:hover{background:var(--paper)}.feed-item.active + .row-more:hover{color:var(--ink)}}
 /* Touch screens can't hover, so the buttons always show at the end of the meta line. */
 @media (hover:none){
-  .post .m{margin:2px 0 -6px}
+  .post .m{margin:5px 0 -6px}
   .post .m .bm{display:none}
   .post-actions{display:flex;margin:0 0 0 auto}
-  .post-actions button{width:40px;height:34px}
-  .post-actions button svg{width:19px;height:19px}
+  .post-actions button{width:40px;height:36px}
+  .post-actions button svg{width:20px;height:20px}
 }
 /* They also show for the post that has keyboard focus. */
 @media (hover:hover){
@@ -201,35 +206,35 @@ body.resizing iframe{pointer-events:none}
 }
 
 /* Toast */
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:16px;
-  background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;border:1px solid var(--edge);box-shadow:3px 3px 0 var(--accent);
-  font-size:14.5px;width:max-content;max-width:calc(100vw - 28px)}
-.toast .linkbtn{color:#cfcfff}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:18px;
+  background:var(--ink);color:#fff;padding:12px 18px;border-radius:11px;font-size:15px;width:max-content;max-width:calc(100vw - 28px)}
+.toast .linkbtn{color:var(--lime);font-size:15px}
 
 /* Dialogs */
-.scrim{position:fixed;inset:0;background:rgba(20,15,40,.5);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+.scrim{position:fixed;inset:0;background:rgba(28,26,31,.55);z-index:65;display:none;align-items:center;justify-content:center;padding:16px}
 .scrim.show{display:flex}
-.sheet{background:var(--card);width:100%;max-width:520px;max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;border-radius:20px;
-  border:1px solid var(--edge);box-shadow:4px 4px 0 var(--edge);padding:20px 20px 18px}
-.sheet h3{font-size:21px;font-weight:800;margin-bottom:10px}
-.sheet p{margin-bottom:10px;font-weight:500}
-.sheet ol{margin:0 0 12px 22px;font-weight:500}
+.sheet{background:var(--paper);width:100%;max-width:500px;max-height:calc(100vh - 32px);overflow-y:auto;overscroll-behavior:contain;border-radius:16px;padding:24px}
+.sheet h3{font-size:27px;line-height:1.15;margin-bottom:10px}
+.sheet p{margin-bottom:10px}
+.sheet ol{margin:0 0 12px 22px}
 .sheet ol li{margin-bottom:6px}
-.sheet b{font-weight:800}
-.sheet code{font-family:Consolas,monospace;font-size:14px;background:var(--accent-soft);padding:1px 5px;border-radius:6px}
-.field{margin:12px 0}
-.field label{display:block;font-size:13.5px;font-weight:800;color:var(--muted);margin-bottom:5px}
-.field input{width:100%;padding:11px 12px;border:1px solid var(--edge);border-radius:12px;background:#fff;outline:none;font-size:15px;font-weight:600}
-.field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-.form-error{color:var(--out-ink);font-size:14px;font-weight:700;margin-top:6px}
-.sheet-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
+.sheet .linkbtn{font-size:inherit}
+.sheet code{font-family:Consolas,monospace;font-size:14px;background:var(--hover);padding:1px 5px;border-radius:4px}
+.field{margin:14px 0}
+.field label{display:block;font-size:15px;font-weight:600;margin-bottom:5px}
+.field input{width:100%;padding:11px 12px;border:1.5px solid var(--ink);border-radius:9px;background:#fff;outline:none;font-size:16px}
+.field input::placeholder{color:#77727c}
+.field input:focus{box-shadow:0 0 0 3px var(--butter)}
+.form-error{color:var(--bad);font-size:15px;font-weight:600;margin-top:6px}
+.sheet-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px;flex-wrap:wrap}
+.sheet-actions .btn{display:block;padding:13px 15px}
 .sheet.wide{max-width:600px}
 
 /* Medium screens: narrower columns */
 @media (max-width:1180px){
   .layout{--w1:230px;--w2:330px}
   .reader-bar .btn .long{display:none}
-  .reader-bar .btn{padding:5px 9px}
+  .reader-bar .btn{padding:5px 10px}
 }
 
 /* Short windows, like a phone held sideways: the whole feeds column scrolls,
@@ -242,29 +247,35 @@ body.resizing iframe{pointer-events:none}
 /* Phones: one column at a time, with a back button */
 @media (max-width:800px){
   :root{--gap:0px;--header-h:54px}
-  .topbar{padding:0 10px 0 12px}
-  .topbar .title{font-size:19px}
+  .topbar{padding:0 8px 0 18px}
+  .topbar .title{font-size:25px}
   .layout{display:block;padding:0;position:relative}
   .gutter{display:none}
-  .col{position:absolute;inset:0;border:0;border-radius:0;box-shadow:none;display:none}
+  .col{position:absolute;inset:0;border-radius:0;display:none}
   .layout[data-pane="feeds"] .feeds-col,
   .layout[data-pane="posts"] .posts-col,
   .layout[data-pane="post"] .read-col{display:flex}
+  /* The bars at the top share the page's color, and an open post brings its feed's. */
+  .posts-col .col-head{background:var(--flood)}
+  body:has(.layout[data-pane="post"]){--flood:var(--post-c)}
+  .posts-col .col-head{padding:6px 14px 14px 18px}
   .col-head .back{display:grid}
+  .views{padding:2px 10px 0}
+  .feed-list{padding:0 10px 8px}
+  .feeds-head{margin:18px 14px 6px 20px}
+  .col-foot{padding:12px 16px calc(14px + env(safe-area-inset-bottom)) 14px}
   /* On a phone the feed list is its own screen, so nothing in it is "open" yet. */
-  .view-btn.active,.feed-item.active{background:none;border-color:transparent;box-shadow:none}
-  .active .count{background:var(--accent-soft)}
-  .reader-bar{flex-wrap:nowrap;gap:6px}
-  .reader-bar .btn{padding:5px 9px;font-size:13.5px;gap:5px}
+  .view-btn.active,.feed-item.active{background:none;color:inherit}
+  .active .warn-dot{background:var(--ink);color:#fff}
+  .reader-bar{gap:8px;padding:4px 14px 10px 18px}
+  .reader-bar .btn{padding:4px 10px;gap:6px}
   .reader-bar .btn .long,#markAllBtn .long{display:none}
   .reader-bar .btn .short,#markAllBtn .short{display:inline}
-  .post .thumb{width:60px;height:60px}
-  .view-btn,.feed-item{padding:11px 10px;font-size:16px}
-  .menu-item{padding:11px 12px;font-size:15.5px}
+  .view-btn,.feed-item{min-height:48px;font-size:17px}
+  .menu-item{padding:12px;font-size:16px}
   .scrim{align-items:flex-end;padding:0}
-  .sheet{border-radius:22px 22px 0 0;max-height:92vh;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  .sheet{border-radius:18px 18px 0 0;max-height:92vh;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
   /* Keeps the last rows and buttons clear of the phone's gesture bar. */
-  .col-foot{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
   .post-scroll{padding-bottom:env(safe-area-inset-bottom)}
   .toast{bottom:calc(16px + env(safe-area-inset-bottom))}
 }
@@ -272,8 +283,9 @@ body.resizing iframe{pointer-events:none}
   .topbar .updated{display:none}
 }
 @media (max-width:380px){
-  .reader-bar .btn{padding:5px 7px}
+  .reader-bar .btn{padding:4px 7px}
 }
 @media (max-width:340px){
   .reader-bar .btn .short,#markAllBtn .short{display:none}
 }
+@media (prefers-reduced-motion:reduce){body{transition:none}}
