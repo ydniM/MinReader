@@ -81,8 +81,8 @@ body.resizing iframe{pointer-events:none}
 .col-head{flex:none;display:flex;align-items:center;gap:8px;padding:14px 14px 14px 18px}
 .posts-col .col-head{border-bottom:1.5px solid var(--ink);min-height:82px;padding-block:10px}
 .col-head .head-text{flex:1;min-width:0}
-/* The tall lines leave room for the underline, and the margin puts the first one back in place. */
-.col-head h2{font-size:25px;line-height:1.38;margin-top:-3px;letter-spacing:-.2px;text-decoration:underline var(--pink) 4px;text-underline-offset:6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+/* The tall lines leave room for the underline, and the margin keeps the first one in place. */
+.col-head h2{font-size:25px;line-height:1.38;margin:-3.5px 0 3.5px;letter-spacing:-.2px;text-decoration:underline var(--pink) 4px;text-underline-offset:6px;text-decoration-skip-ink:none;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .col-head .sub{font-size:14px}
 .col-head .back{display:none;margin-left:-8px}
 /* A feed's own list has a second button, so this one's label is shorter there. */
