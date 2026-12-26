@@ -10,6 +10,7 @@ Fetch Feeds.py on them, starts Test Server.py, and drives Chrome at desktop
 size and at 412px phone width. Screenshots go to Tests/Screenshots.
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -247,6 +248,131 @@ def test_python_rerun(site):
     check("python: an edited feed keeps its id and its saved posts", len(kept) == 3, len(kept))
     open(feeds_file, "w", encoding="utf-8").write(saved)
     subprocess.run([sys.executable, "-I", os.path.join(REPO, "Fetch Feeds.py")], cwd=site, check=True, capture_output=True)
+
+
+def fetch(folder):
+    return subprocess.run([sys.executable, "-I", os.path.join(REPO, "Fetch Feeds.py")], cwd=folder, capture_output=True, text=True)
+
+
+def test_python_odd_feeds(site):
+    """Broken addresses, commas in image addresses, posts without dates, and a broken Feeds.json."""
+    with open(os.path.join(site, "_feeds", "Odd.xml"), "w", encoding="utf-8") as handle:
+        handle.write(rss("Odd Feed", "https://odd.example/", [
+            item("Broken link post", "http://[link", 1, '<p>Text <a href="http://[link">bad</a><img src="http://[pic"></p>', guid="odd-1"),
+            item("Comma image post", "https://odd.example/2", 2,
+                 '<img src="https://odd.example/w_9,c_1/a.jpg" srcset="https://odd.example/w_1,c_1/a.jpg 1x,https://odd.example/w_2,c_1/a.jpg 2x, https://odd.example/w_3,c_1/a.jpg, /b.jpg 4x">'),
+            "<item><title>Undated post</title><guid>odd-3</guid><description>No date</description></item>",
+        ]))
+    folder = tempfile.mkdtemp(prefix="minreader-odd-")
+    index_file, feeds_file = os.path.join(folder, "data", "index.json"), os.path.join(folder, "Feeds.json")
+    url = f"{ORIGIN}/feeds/Odd.xml"
+
+    def write_feeds_file(text):
+        with open(feeds_file, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def load():
+        with open(index_file, encoding="utf-8") as handle:
+            return json.load(handle)
+
+    try:
+        write_feeds_file(json.dumps({"feeds": [{"title": "", "url": url}, {"title": "", "url": f"{ORIGIN}/feeds/Cozy.xml"}]}))
+        run = fetch(folder)
+        check("python: a broken address in one post doesn't stop the update", run.returncode == 0, run.stderr[-300:])
+        if run.returncode:
+            return
+        data = load()
+        titles = {p["title"]: p for p in data["posts"]}
+        check("python: that post is still listed, without the broken link", titles.get("Broken link post", {}).get("link") == "", titles.get("Broken link post"))
+        pid = titles["Comma image post"]["id"]
+        with open(os.path.join(folder, "data", "content", pid[:2] + ".json"), encoding="utf-8") as handle:
+            body = json.load(handle)[pid]
+        check("python: a post that's only a photo keeps it", "<img" in body and titles["Comma image post"]["image"] == "https://odd.example/w_9,c_1/a.jpg", body)
+        srcset = re.search(r'srcset="([^"]*)"', body)
+        check("python: image addresses with commas stay whole", srcset and srcset.group(1) ==
+              "https://odd.example/w_1,c_1/a.jpg 1x, https://odd.example/w_2,c_1/a.jpg 2x, https://odd.example/w_3,c_1/a.jpg, https://odd.example/b.jpg 4x", body)
+
+        # 31 days pass while the feed still lists its post without a date.
+        old = int(time.time()) - 31 * 86400
+        for post in data["posts"]:
+            if post["title"] == "Undated post":
+                post["date"] = old
+                for seen in data.get("firstSeen", {}).values():
+                    if post["id"] in seen:
+                        seen[post["id"]] = old
+        with open(index_file, "w", encoding="utf-8") as handle:
+            json.dump(data, handle)
+        fetch(folder)
+        fetch(folder)
+        check("python: an old post without a date doesn't come back as new", not any(p["title"] == "Undated post" for p in load()["posts"]))
+
+        # The feed moves to a new address, then its old address is added again.
+        fid = next(f["id"] for f in load()["feeds"] if f["url"] == url)
+        write_feeds_file(json.dumps({"feeds": [{"title": "Moved", "url": f"{ORIGIN}/feeds/Garden.xml", "id": fid}, {"title": "Again", "url": url}]}))
+        fetch(folder)
+        ids = {f["title"]: f["id"] for f in load()["feeds"]}
+        check("python: adding a moved feed's old address again gives it its own id", ids["Moved"] == fid and ids["Again"] != fid, ids)
+
+        with open(index_file, encoding="utf-8") as handle:
+            before = handle.read()
+        write_feeds_file('{"feeds": [')
+        run = fetch(folder)
+        with open(index_file, encoding="utf-8") as handle:
+            check("python: a broken Feeds.json stops the update and keeps the saved posts", run.returncode != 0 and handle.read() == before, run.returncode)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def test_python_lost_data(site):
+    """With no saved data and the live site failing, the run stops instead of starting over empty."""
+    spec = importlib.util.spec_from_file_location("fetch_feeds", os.path.join(REPO, "Fetch Feeds.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.DATA = os.path.join(site, "no-such-folder")
+    os.environ["GITHUB_REPOSITORY"] = "me/MinReader"
+    answer = {}
+
+    def get(url, **_):
+        response = module.requests.Response()
+        response.status_code, response._content = answer["status"], b"<html>"
+        return response
+    real, module.requests.get = module.requests.get, get
+    try:
+        answer["status"] = 503
+        try:
+            stopped = module.load_previous() and False
+        except module.requests.RequestException:
+            stopped = True
+        check("python: a failing live site stops the run instead of erasing the saved posts", stopped)
+        answer["status"] = 404
+        check("python: the very first run starts empty", module.load_previous()[0]["posts"] == [])
+    finally:
+        module.requests.get = real
+        del os.environ["GITHUB_REPOSITORY"]
+
+
+def test_python_version_stamp(site):
+    """Open tabs reload when the version changes, so it only changes with the page's own files."""
+    with open(os.path.join(REPO, ".github", "workflows", "Update Feeds.yml"), encoding="utf-8") as handle:
+        block = re.search(r"name: Put the site together\n\s+run: \|\n(.*?)\n\n", handle.read(), re.S).group(1)
+
+    def stamp(commit, extra=""):
+        folder = tempfile.mkdtemp(prefix="minreader-stamp-")
+        try:
+            for name in published_files():
+                shutil.copy(os.path.join(REPO, name), folder)
+            os.makedirs(os.path.join(folder, "data"))
+            with open(os.path.join(folder, "Reader.js"), "a", encoding="utf-8") as handle:
+                handle.write(extra)
+            subprocess.run(["bash", "-e", "-c", block], cwd=folder, check=True, env={**os.environ, "GITHUB_SHA": commit})
+            with open(os.path.join(folder, "site", "index.html"), encoding="utf-8") as handle:
+                return re.findall(r"\?v=([\w-]+)", handle.read())
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+    first = stamp("a" * 40)
+    check("python: the page's CSS and JS get a version", len(first) == 2 and "BUILD" not in first, first)
+    check("python: saving reading progress doesn't look like a new version", stamp("b" * 40) == first)
+    check("python: a changed page file does", stamp("a" * 40, "// changed") != first)
 
 
 # ---------- Desktop ----------
@@ -683,7 +809,136 @@ def test_desktop_mark_read_everywhere(browser):
     ctx.close()
 
 
+def test_desktop_bad_connection(browser):
+    """Requests that fail or never finish don't empty the list or leave things stuck."""
+    api("reset", {})
+    ctx = new_context(browser)
+    ctx.add_init_script("const realTimeout = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = () => realTimeout(1000);")
+    page = open_page(ctx)
+    count = page.locator(".post").count()
+    held = []
+    page.route("**/data/content/**", lambda route: held.append(route))  # never answered
+    row(page, "Cozy post 1").click()
+    check("connection: a post whose text never arrives says so instead of loading forever",
+          wait_for(lambda: page.frame_locator("#readerFrame").locator("text=couldn’t be loaded").count() == 1, 5))
+    page.route("**/data/index.json*", lambda route: held.append(route))
+    done = page.evaluate("Promise.race([loadPosts().then(() => true), new Promise((r) => setTimeout(() => r(false), 4000))])")
+    check("connection: a check for posts that never finishes gives up", done)
+    check("connection: and the posts stay listed", page.locator(".post").count() == count, page.locator(".post").count())
+    page.unroute("**/data/index.json*")
+    page.route(re.compile(r"/data/index\.json|/api/"), lambda route: route.abort())
+    page.click("#refreshBtn")
+    page.locator("#toast").wait_for()
+    check("connection: refreshing while offline says it couldn't load", "couldn’t be loaded" in page.locator("#toastText").inner_text(), page.locator("#toastText").inner_text())
+    ctx.close()
+
+    # GitHub refuses one save, then the key works again.
+    api("reset", {})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    pid = post_id(page, "Cozy post 3")
+    api("fail", {"statuses": [403]})
+    row(page, "Cozy post 3").click()
+    check("connection: a refused save shows a problem with the key", wait_for(lambda: "isn’t working" in page.locator("#syncStatus").inner_text(), 8))
+    page.evaluate("loadState()")
+    check("connection: once the key works again, waiting changes are saved", wait_for(lambda: pid in remote_state().get("read", {}), 8), page.locator("#syncStatus").inner_text())
+    ctx.close()
+
+
+def test_desktop_feed_waiting(browser):
+    """Feeds being added or removed, up to and through the update that includes them."""
+    api("reset", {})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+
+    def add(url):
+        page.click("#addFeedBtn")
+        page.fill("#feedUrl", url)
+        page.click("#modalActions .primary")
+        page.wait_for_selector("#modal.show", state="detached")
+
+    garden = f"{ORIGIN}/feeds/Garden.xml"
+    page.click('.feed-item:has-text("Garden Notes")', button="right")
+    page.click('.menu-item:has-text("Remove feed")')
+    page.click("#modalActions .danger")
+    page.wait_for_selector("#modal.show", state="detached")
+    add(garden)
+    page.evaluate("index.updated--; loadPosts()")
+    page.wait_for_timeout(500)
+    check("desktop: a feed removed and added back shows once, with its posts",
+          page.locator('.feed-item:has-text("Garden Notes")').count() == 1 and page.locator('#feedList .count:has-text("adding")').count() == 0 and row(page, "Garden post 1").count() == 1)
+
+    add("https://new.example/feed")
+    page.click('.feed-item:has-text("new.example")')
+
+    def updated(route):
+        data = json.loads(route.fetch().text())
+        data["updated"] += 60
+        data["feeds"].append({"id": "newfeed1", "title": "New Feed", "url": "https://new.example/feed", "site": "https://new.example/", "error": "", "lastSuccess": 1})
+        data["posts"].insert(0, {"id": "aa000000000001", "feed": "newfeed1", "title": "First new post", "link": "", "author": "", "date": int(time.time()), "summary": "", "image": ""})
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
+    page.route("**/data/index.json*", updated)
+    page.evaluate("loadPosts()")
+    check("desktop: waiting on a new feed's page shows its posts when they arrive",
+          page.locator("#viewTitle").inner_text() == "New Feed" and page.locator(".post").count() == 1, page.locator("#viewTitle").inner_text())
+    ctx.close()
+
+
+def test_desktop_old_bookmark(browser):
+    """A bookmark whose post has left the reader."""
+    api("reset", {})
+    pid = "ff00000000000f"
+    api("set", {"path": f"Bookmarks/{pid}.html", "text": "<p>Old bookmark text</p>"})
+    api("set", {"path": "State.json", "text": json.dumps({"read": {}, "bookmarks": {pid: {
+        "id": pid, "feed": "gone", "feedTitle": "Gone Feed", "feedSite": "", "title": "Old bookmark", "link": "https://old.example/", "author": "",
+        "date": 1700000000, "summary": "", "image": "", "saved": 1700000000}}})})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    page.click('[data-view="bookmarks"]')
+    row(page, "Old bookmark").click()
+    check("desktop: an old bookmark opens from its saved copy", wait_for(lambda: page.frame_locator("#readerFrame").locator("text=Old bookmark text").count() == 1, 5))
+    check("desktop: its read button is off, since it's in no list", page.locator("#readBtn").is_disabled())
+    page.click("#bookmarkBtn")
+    check("desktop: removing it deletes the saved copy", wait_for(lambda: f"Bookmarks/{pid}.html" not in api("files"), 8))
+    wait_for(lambda: page.evaluate("!pending.length && !saving"), 8)
+    page.click("#bookmarkBtn")
+    check("desktop: bookmarking it again keeps its text", wait_for(lambda: "Old bookmark text" in api("files").get(f"Bookmarks/{pid}.html", ""), 8),
+          api("files").get(f"Bookmarks/{pid}.html"))
+    ctx.close()
+
+
 # ---------- Phone ----------
+
+def test_phone_turned_upright(browser):
+    """A phone held sideways shows the columns, then one at a time once it's upright."""
+    api("reset", {})
+    ctx = new_context(browser, phone=True)
+    page = ctx.new_page()
+    page.set_viewport_size({"width": 915, "height": 412})
+    page.goto(SITE_URL)
+    page.wait_for_selector(".post")
+    pane = lambda: page.locator("#layout").get_attribute("data-pane")
+    last = page.locator("#feedList li").last
+    last.scroll_into_view_if_needed()
+    box = last.bounding_box()
+    check("phone: held sideways, every feed can be reached and seen whole",
+          page.evaluate("([x, y]) => !!document.elementFromPoint(x, y).closest('#feedList li:last-child')", [box["x"] + 60, box["y"] + 4])
+          and page.evaluate("([x, y]) => !!document.elementFromPoint(x, y).closest('#feedList li:last-child')", [box["x"] + 60, box["y"] + box["height"] - 4]), box)
+    shot(page, "Phone sideways")
+    row(page, "Cozy post 1").tap()
+    page.set_viewport_size({"width": 412, "height": 915})
+    page.wait_for_timeout(300)
+    check("phone: turning it upright keeps the open post", pane() == "post")
+    page.tap(".read-col [data-back]")
+    check("phone: and Back goes to the post list", wait_for(lambda: pane() == "posts", 3), pane())
+    page.tap(".posts-col [data-back]")
+    check("phone: then to the feed list", wait_for(lambda: pane() == "feeds", 3), pane())
+    page.tap('[data-view="unread"]')
+    page.tap("#markAllBtn")
+    check("phone: a short message fits on one line", page.locator("#toastText").bounding_box()["height"] < 30, page.locator("#toastText").bounding_box())
+    shot(page, "Phone message")
+    ctx.close()
+
 
 def test_phone_panes_and_back(browser):
     api("reset", {})
@@ -870,7 +1125,7 @@ def test_desktop_new_version_reload(browser):
 # ---------- Run ----------
 
 def main():
-    if os.path.isdir(SHOTS):
+    if not ONLY and os.path.isdir(SHOTS):
         shutil.rmtree(SHOTS)
     site = build_site()
     server = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "Test Server.py"), site, str(PORT)], stdout=subprocess.PIPE)

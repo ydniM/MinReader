@@ -19,6 +19,7 @@ const API = DEV ? DEV.api : 'https://api.github.com';
 const SAVE_DELAY = 4000;          // wait this long after a change before saving, so changes go in together
 const CHECK_POSTS_EVERY = 5 * 60e3;
 const CHECK_STATE_EVERY = 30e3;
+const REQUEST_LIMIT = 30e3;       // a phone can freeze a request in the background forever, so each one gives up after this
 const PAGE_SIZE = 100;            // posts drawn at a time in the list
 
 // ---------- Small helpers ----------
@@ -94,9 +95,7 @@ async function gh(path, options = {}) {
   const res = await fetch(`${API}/repos/${OWNER}/${REPO}/${path}`, {
     ...options,
     cache: 'no-store',
-    // A phone can freeze a request when the app goes to the background, and it
-    // may never finish. Giving up after 30 seconds keeps saving and loading going.
-    signal: AbortSignal.timeout(30e3),
+    signal: AbortSignal.timeout(REQUEST_LIMIT),
     headers: {
       Accept: options.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
       Authorization: `Bearer ${token}`,
@@ -107,7 +106,8 @@ async function gh(path, options = {}) {
   if (!res.ok) {
     let msg = res.statusText;
     try { msg = (await res.json()).message || msg; } catch { /* not JSON */ }
-    throw new GitHubError(res.status, msg);
+    // GitHub also answers 403 when it's asked too often. That passes, so it isn't treated as a bad key.
+    throw new GitHubError(res.status === 403 && /rate limit/i.test(msg) ? 429 : res.status, msg);
   }
   if (options.raw) return res.text();
   return res.status === 204 ? null : res.json();
@@ -311,7 +311,7 @@ async function loadState() {
     fresh.bookmarks = fresh.bookmarks || {};
     for (const b of Object.values(fresh.bookmarks)) { b.link = webUrl(b.link); b.image = webUrl(b.image); }
     const wasDenied = syncStatus === 'denied';
-    if (wasDenied) syncStatus = 'ok';
+    if (wasDenied) { syncStatus = 'ok'; if (pending.length) scheduleSave(500); } // the key works again
     if (JSON.stringify(fresh) === JSON.stringify(saved) && !wasDenied) return; // nothing new: don't redraw
     saved = fresh;
     writeJSON('reader-saved', saved);
@@ -342,11 +342,12 @@ let postsById = new Map();
 let postsLoadError = '';
 const contentCache = new Map(); // shard prefix -> { id: html }
 
+// Returns whether it worked.
 async function loadPosts() {
   const errorBefore = postsLoadError;
-  let changed = !index;
+  let changed = !index, ok = false;
   try {
-    const res = await fetch(`data/index.json?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`data/index.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(REQUEST_LIMIT) });
     if (res.status === 404) throw new Error('first');
     if (!res.ok) throw new Error(res.statusText);
     const data = await res.json();
@@ -358,19 +359,28 @@ async function loadPosts() {
       feedsById = new Map(index.feeds.map((f) => [f.id, f]));
       postsById = new Map(index.posts.map((p) => [p.id, p]));
       contentCache.clear();
-      for (const id of [...addingFeeds.keys()]) if (index.feeds.some((f) => f.url === addingFeeds.get(id).url)) addingFeeds.delete(id);
+      for (const [id, adding] of [...addingFeeds]) {
+        const added = index.feeds.find((f) => f.url === adding.url);
+        if (!added) continue;
+        addingFeeds.delete(id);
+        if (view === 'feed:' + id) { view = 'feed:' + added.id; writeJSON('reader-view', view); } // stays on the feed you're waiting for
+      }
       for (const url of [...removingFeeds]) if (!index.feeds.some((f) => f.url === url)) removingFeeds.delete(url);
     }
     if (applyFeedEdits()) changed = true;
     postsLoadError = '';
+    ok = true;
   } catch (err) {
-    postsLoadError = err.message === 'first'
+    // Posts already on the page stay there, and it tries again soon.
+    lastPostsCheck = 0;
+    postsLoadError = index ? '' : err.message === 'first'
       ? 'No posts yet. The first update runs a few minutes after setup, so check back soon.'
       : 'The posts couldn’t be loaded. Check your internet connection, then press the refresh button at the top.';
   }
   // Only redraws when something changed, so the list doesn't jump while you read.
   if (changed || postsLoadError !== errorBefore) renderAll(); else showUpdated();
   updateIfStale();
+  return ok;
 }
 
 async function postContent(post) {
@@ -378,7 +388,7 @@ async function postContent(post) {
     try {
       const prefix = post.id.slice(0, 2);
       if (!contentCache.has(prefix)) {
-        const res = await fetch(`data/content/${prefix}.json?v=${index.updated}`);
+        const res = await fetch(`data/content/${prefix}.json?v=${index.updated}`, { signal: AbortSignal.timeout(REQUEST_LIMIT) });
         if (!res.ok) throw new Error('content');
         contentCache.set(prefix, await res.json());
       }
@@ -578,7 +588,8 @@ new IntersectionObserver((entries) => {
 
 function renderReaderBar() {
   const readBtn = $('#readBtn'), bmBtn = $('#bookmarkBtn'), openBtn = $('#openBtn');
-  readBtn.disabled = bmBtn.disabled = !current;
+  readBtn.disabled = !current || !postsById.has(current.id); // an old bookmark is no longer in any list
+  bmBtn.disabled = !current;
   if (!current) {
     openBtn.setAttribute('aria-disabled', 'true');
     openBtn.removeAttribute('href');
@@ -655,7 +666,7 @@ const FRAME_CSS = `
   .title{display:block;font-family:'Baloo 2','Nunito',sans-serif;font-size:31px;line-height:1.2;font-weight:800;color:#241f19;text-decoration:none;margin-bottom:10px}
   .title:hover{color:#463bcf}
   .meta{display:flex;flex-wrap:wrap;gap:4px 0;align-items:center;font-size:14px;color:#5f5648;font-weight:700;padding-bottom:16px;margin-bottom:22px;border-bottom:2px dashed #e7dcc6}
-  .meta span+span::before{content:"\\2022";margin:0 9px;opacity:.5}
+  .meta span:not(:last-child)::after{content:"\\2022";margin:0 9px;opacity:.5}
   a{color:#463bcf;text-underline-offset:2px}
   img,video{max-width:100%;height:auto;border-radius:10px}
   figure{margin:1.2em 0}
@@ -738,6 +749,15 @@ function showPane(pane) {
 }
 window.addEventListener('popstate', (e) => {
   $('#layout').dataset.pane = (e.state && e.state.pane) || 'feeds';
+});
+// A window that was wide (like a phone held sideways) has no history steps for
+// the columns it opened, so they're added when it gets narrow.
+matchMedia('(max-width: 800px)').addEventListener('change', (e) => {
+  if (!e.matches) return;
+  const at = PANES.indexOf((history.state && history.state.pane) || 'feeds');
+  const pane = PANES.indexOf($('#layout').dataset.pane);
+  for (let i = at + 1; i <= pane; i++) history.pushState({ pane: PANES[i] }, '');
+  if (at > pane) history.replaceState({ pane: PANES[pane] }, '');
 });
 // On a phone, open straight to the list you were last looking at (like
 // Unread). The back gesture still goes to the feed list, but Chrome skips
@@ -851,6 +871,7 @@ function toggleRead(id) {
 $('#readBtn').addEventListener('click', () => { if (current) toggleRead(current.id); });
 
 $('#bookmarkBtn').addEventListener('click', () => { if (current) toggleBookmark(current); });
+const removedText = new Map(); // text of bookmarks removed here, in case one is added back after its saved copy is gone
 const bookmarking = new Set(); // posts whose text is still loading, so a double click adds one bookmark
 async function toggleBookmark(post) {
   if (bookmarking.has(post.id)) return;
@@ -858,6 +879,7 @@ async function toggleBookmark(post) {
   if (old) {
     // Keeps the text before its saved copy is deleted, so Undo can put it back.
     const text = postContent(old).catch(() => '');
+    removedText.set(post.id, text);
     change({ op: 'unbookmark', id: post.id });
     toast('Bookmark removed.', async () => { if (!state.bookmarks[old.id]) addBookmark(old, await text); });
     if (view === 'bookmarks') renderPosts(); else refreshRow(post.id);
@@ -871,7 +893,8 @@ async function toggleBookmark(post) {
 async function addBookmark(post, html) {
   if (html == null) {
     bookmarking.add(post.id);
-    try { html = await postContent(post); } catch { html = ''; /* the bookmark still works with Open original */ }
+    try { html = await postContent(post); }
+    catch { html = (await removedText.get(post.id)) || ''; /* without text, the bookmark still works with Open original */ }
     bookmarking.delete(post.id);
   }
   const f = feedOf(post);
@@ -918,14 +941,16 @@ async function startUpdate(quiet) {
       started = true;
     } catch (err) { noPermission = err.status === 403 || err.status === 404; }
   }
-  if (!quiet) await Promise.all([loadPosts(), loadState(), new Promise((r) => setTimeout(r, 700))]);
+  let loaded = true;
+  if (!quiet) [loaded] = await Promise.all([loadPosts(), loadState(), new Promise((r) => setTimeout(r, 700))]);
   if (!started) {
     btn.classList.remove('spinning');
     refreshing = false;
     showUpdated();
     if (quiet) return;
     const fresh = index && index.updated !== before;
-    if (noPermission && !localStorage.getItem('reader-actions-tip')) {
+    if (!loaded) toast('The posts couldn’t be loaded. Check your internet connection and try again.');
+    else if (noPermission && !localStorage.getItem('reader-actions-tip')) {
       localStorage.setItem('reader-actions-tip', '1');
       toast('Loaded the latest posts. To make this button check your feeds right away, give your access key the Actions permission (Read and write).');
     } else toast(fresh ? 'New posts loaded.' : 'You’re up to date.');
@@ -1126,8 +1151,12 @@ async function addFeed() {
       data.feeds.push({ title, url });
     }, `Add feed: ${title || url}`);
     if (!added) { err.textContent = 'That feed is already in your list.'; err.hidden = false; unbusy(button); return; }
-    const tempId = 'new-' + Date.now();
-    addingFeeds.set(tempId, { id: tempId, title: title || hostOf(url) || url, url, site: url, error: '' });
+    removingFeeds.delete(url);
+    // A feed that was just removed and added back is still in the posts.
+    if (!index || !index.feeds.some((f) => f.url === url)) {
+      const tempId = 'new-' + Date.now();
+      addingFeeds.set(tempId, { id: tempId, title: title || hostOf(url) || url, url, site: url, error: '' });
+    }
     closeModal();
     toast('Feed added. Its posts will show up in a minute or two.');
     fastCheckUntil = Date.now() + 6 * 60e3;
@@ -1650,7 +1679,7 @@ let newVersion = false;
 async function checkVersion() {
   if (!myVersion || newVersion) return;
   try {
-    const html = await (await fetch('index.html', { cache: 'no-store', signal: AbortSignal.timeout(30e3) })).text();
+    const html = await (await fetch('index.html', { cache: 'no-store', signal: AbortSignal.timeout(REQUEST_LIMIT) })).text();
     const v = (html.match(/Reader\.js\?v=([\w-]+)/) || [])[1];
     if (v && v !== myVersion) newVersion = true;
   } catch { /* offline: try again next time */ }

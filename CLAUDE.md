@@ -16,7 +16,9 @@ she asks.
   post HTML, via nh3; feedparser's own sanitizing is off because it drops `srcset`). The
   `data` folder is carried between runs with actions/cache; on a cache miss it falls back to
   downloading the live site's data. The workflow's `tidy` job deletes older caches, and pip
-  packages are pinned to exact versions in the workflow.
+  packages are pinned to exact versions in the workflow. A run stops rather than erase saved
+  posts (broken `Feeds.json`, or no cache and the live site failing). `firstSeen` in the index
+  dates posts that have no date of their own, so they don't come back as new after 30 days.
 - Files published to Pages are listed in the workflow's `cp` line. A new page file must be
   added there (the tests read that line, so they catch a missing one).
 - The page is static on GitHub Pages. Reading progress and bookmarks sync through the GitHub
@@ -28,13 +30,15 @@ she asks.
   devices never overwrite each other. Open tabs share that one queue: each change has a
   `key`, the queue is always re-read from localStorage before it's changed, saves take a
   Web Lock (`minreader-save`), and the `storage` event shows other tabs' changes.
-- Every GitHub request gives up after 30 seconds, since a phone can freeze one in the
+- Every request gives up after 30 seconds (`REQUEST_LIMIT`), since a phone can freeze one in the
   background forever. Other devices' progress loads every 30 seconds, and when the page or
   its window comes back (`focus`, `visibilitychange`, `pageshow`), even with changes
   waiting; during a save it loads right after.
-- Open tabs update themselves: `checkVersion` compares the `?v=` on Reader.js with the
-  published index.html, and `reloadIfUpdated` reloads when the page is left, or when it
-  comes back with no post open, once nothing is waiting to be saved.
+- Open tabs update themselves: the workflow makes `?v=` from the contents of index.html,
+  Reader.css and Reader.js (not the commit, which changes with every saved read mark).
+  `checkVersion` compares the `?v=` on Reader.js with the published index.html, and
+  `reloadIfUpdated` reloads when the page is left, or when it comes back with no post open,
+  once nothing is waiting to be saved.
 - The tap highlight is off (`-webkit-tap-highlight-color` on html), because post rows are
   focusable and Chrome flashed the whole row when a button in it was tapped.
 - `State.json` also holds `feedSort` and `feedOrder` (feed ids), so sorting syncs too.
@@ -67,7 +71,8 @@ she asks.
   (column button, sidebar menus, feed menus) uses `postsForView(v)`, `canMarkRead(v)` and
   `markListRead(v)`; read, bookmark and open use `toggleRead`, `toggleBookmark` and `openLink`.
 - Under 800px wide it shows one column at a time; each step deeper is a history entry so the
-  phone's back gesture works. A reload keeps the existing history steps (on the open-post
+  phone's back gesture works. Going from wide to narrow (turning the phone) adds the missing
+  steps. A reload keeps the existing history steps (on the open-post
   step it goes back one, since no post is open after a reload).
 - Keyboard: post rows are focusable (Enter or Space opens, up/down arrows move), the menu
   key or Shift+F10 opens a row's menu, menus take arrow keys, and dialogs make the page

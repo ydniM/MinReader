@@ -203,7 +203,7 @@ body.resizing iframe{pointer-events:none}
 /* Toast */
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:16px;
   background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;border:1px solid var(--edge);box-shadow:3px 3px 0 var(--accent);
-  font-size:14.5px;max-width:calc(100vw - 28px)}
+  font-size:14.5px;width:max-content;max-width:calc(100vw - 28px)}
 .toast .linkbtn{color:#cfcfff}
 
 /* Dialogs */
@@ -230,6 +230,13 @@ body.resizing iframe{pointer-events:none}
   .layout{--w1:230px;--w2:330px}
   .reader-bar .btn .long{display:none}
   .reader-bar .btn{padding:5px 9px}
+}
+
+/* Short windows, like a phone held sideways: the whole feeds column scrolls,
+   since the feed list alone would have no room. */
+@media (min-width:801px) and (max-height:560px){
+  .feeds-col{overflow-y:auto}
+  .feed-list{flex:none;overflow:visible}
 }
 
 /* Phones: one column at a time, with a back button */

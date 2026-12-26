@@ -64,8 +64,11 @@ def short_hash(text, length):
 def web_url(url, base=""):
     """Returns url as a full http(s) address, or "" for anything else
     (like javascript: links), since links and images are used on the page."""
-    full = urljoin(base, (url or "").strip())
-    return full if urlparse(full).scheme in ("http", "https") else ""
+    try:
+        full = urljoin(base, (url or "").strip())
+        return full if urlparse(full).scheme in ("http", "https") else ""
+    except ValueError:  # a broken address, like "http://[link]"
+        return ""
 
 
 def feed_id(url):
@@ -99,15 +102,18 @@ def clean_html(fragment, base_url):
 
     def fix_attr(tag, attr, value):
         if attr in URL_ATTRS:
-            return urljoin(base_url, value.strip()) if value else None  # nh3 then drops unsafe schemes
+            try:
+                return urljoin(base_url, value.strip()) if value else None  # nh3 then drops unsafe schemes
+            except ValueError:  # a broken address, like "http://[link]"
+                return None
         if attr == "srcset":
             parts = []
-            for item in value.split(","):
-                bits = item.strip().split(None, 1)
-                if bits:
-                    bits[0] = web_url(bits[0], base_url)
-                    if bits[0]:
-                        parts.append(" ".join(bits))
+            # Addresses can hold commas themselves, so only one at the end of
+            # an address, or after its size, separates two images.
+            for url, size in re.findall(r"([^\s,]\S*+)(?:(?<=,)|([^,]*+))", value):
+                url = web_url(url.rstrip(","), base_url)
+                if url:
+                    parts.append(f"{url} {size.strip()}".strip())
             return ", ".join(parts)
         return value
 
@@ -161,7 +167,8 @@ def entry_content(entry):
         if len(value) > len(best):
             best = value
     summary = entry.get("summary") or ""
-    return best if len(plain_text(best)) >= len(plain_text(summary)) else summary
+    # A post can be just a photo, so no text in either one doesn't mean both are empty.
+    return best if best and len(plain_text(best)) >= len(plain_text(summary)) else summary
 
 
 def find_feed_link(page_html, page_url):
@@ -180,7 +187,7 @@ def download(url):
     response = requests.get(
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"},
-        timeout=30,
+        timeout=(8, 30),  # seconds to connect, then to answer, so a blocked website doesn't hold up the rest
     )
     response.raise_for_status()
     return response
@@ -223,6 +230,8 @@ def fetch_feed(feed):
         return None, "The website took too long to answer."
     except requests.RequestException as error:
         return None, f"The website couldn't be reached ({type(error).__name__})."
+    except Exception as error:  # anything else odd about one feed shouldn't stop the others
+        return None, f"The feed couldn't be read ({type(error).__name__})."
 
 
 def load_json(path, default):
@@ -235,7 +244,9 @@ def load_json(path, default):
 
 def load_previous():
     """Loads last run's posts and text. Falls back to the live site if GitHub
-    didn't keep the data folder (that's rare, but it can happen)."""
+    didn't keep the data folder (that's rare, but it can happen). If the live
+    site can't be read either, the run stops, because going on would erase the
+    saved posts. The next run tries again."""
     index = load_json(os.path.join(DATA, "index.json"), None)
     content = {}
     if index is not None:
@@ -249,16 +260,16 @@ def load_previous():
     owner, name = repo.split("/", 1)
     base = f"https://{owner.lower()}.github.io/{name}/data/"
     print(f"No saved data from the last run, so loading it from {base}")
-    try:
-        index = requests.get(base + "index.json", timeout=30).json()
-    except (requests.RequestException, ValueError):
+    response = requests.get(base + "index.json", timeout=30)
+    if response.status_code == 404:  # the very first run
         return {"feeds": [], "posts": []}, {}
+    response.raise_for_status()
+    index = response.json()
 
     def get_shard(prefix):
-        try:
-            return requests.get(f"{base}content/{prefix}.json", timeout=30).json()
-        except (requests.RequestException, ValueError):
-            return {}
+        response = requests.get(f"{base}content/{prefix}.json", timeout=30)
+        response.raise_for_status()
+        return response.json()
 
     prefixes = sorted({post["id"][:2] for post in index.get("posts", [])})
     with ThreadPoolExecutor(16) as pool:
@@ -267,13 +278,35 @@ def load_previous():
     return index, content
 
 
+def feed_ids(feeds):
+    """Each feed's id. A feed whose address was edited keeps its old one, so
+    read marks still match. That id came from the old address, so if the old
+    address is added again as a new feed, the new feed gets a different id."""
+    taken = {feed["id"] for feed in feeds if feed.get("id")}
+    ids = []
+    for feed in feeds:
+        fid = feed.get("id")
+        if not fid:
+            fid = feed_id(feed["url"])
+            while fid in taken:
+                fid = feed_id(fid)
+            taken.add(fid)
+        ids.append(fid)
+    return ids
+
+
 def main():
-    feeds = load_json("Feeds.json", {}).get("feeds", [])
+    # Stops here if the file is missing or broken, since an empty list would erase every saved post.
+    with open("Feeds.json", encoding="utf-8") as handle:
+        feeds = json.load(handle).get("feeds", [])
     previous, content = load_previous()
     previous_feeds = {f["id"]: f for f in previous.get("feeds", [])}
     previous_posts = {}
     for post in previous.get("posts", []):
         previous_posts.setdefault(post["feed"], {})[post["id"]] = post
+    # When posts without a date of their own were first seen. Kept for as long as
+    # the feed lists them, so they don't come back as new after KEEP_DAYS.
+    first_seen = previous.get("firstSeen", {})
 
     now = int(time.time())
     cutoff = now - KEEP_DAYS * 86400
@@ -281,10 +314,9 @@ def main():
     with ThreadPoolExecutor(8) as pool:
         results = list(pool.map(fetch_feed, feeds))
 
-    out_feeds, out_posts, out_content = [], [], {}
-    for feed, (parsed, error) in zip(feeds, results):
-        # A feed whose address was edited keeps its old id, so read marks still match.
-        fid = feed.get("id") or feed_id(feed["url"])
+    out_feeds, out_posts, out_content, out_seen = [], [], {}, {}
+    for feed, fid, (parsed, error) in zip(feeds, feed_ids(feeds), results):
+        seen = first_seen.get(fid, {})
         old = previous_feeds.get(fid, {})
         posts = dict(previous_posts.get(fid, {}))
         info = {
@@ -300,6 +332,7 @@ def main():
             info["site"] = web_url(parsed.feed.get("link"), feed["url"]) or info["site"] or feed["url"]
             if not feed.get("title") and parsed.feed.get("title"):
                 info["title"] = text_of(parsed.feed["title"], parsed.feed.get("title_detail"))
+            seen, seen_before = {}, seen
             for entry in parsed.entries:
                 link = web_url(entry.get("link"), info["site"])
                 guid = entry.get("id") or link or (entry.get("title", "") + str(entry_time(entry)))
@@ -308,7 +341,7 @@ def main():
                 base = link or info["site"]
                 when = entry_time(entry)
                 if when is None or when > now + 3600:
-                    when = posts.get(pid, {}).get("date", now)
+                    when = seen[pid] = seen_before.get(pid) or posts.get(pid, {}).get("date", now)
                 body = clean_html(raw, base)
                 image = entry_image(entry, raw, base)
                 if image and "<img" not in body:
@@ -335,6 +368,8 @@ def main():
             out_posts.append(post)
             out_content[post["id"]] = content.get(post["id"], "")
         out_feeds.append(info)
+        if seen:
+            out_seen[fid] = seen
 
     out_posts.sort(key=lambda p: -p["date"])
 
@@ -348,7 +383,7 @@ def main():
         with open(os.path.join(DATA, "content", prefix + ".json"), "w", encoding="utf-8") as handle:
             json.dump(shard, handle, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(DATA, "index.json"), "w", encoding="utf-8") as handle:
-        json.dump({"updated": now, "feeds": out_feeds, "posts": out_posts}, handle, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"updated": now, "feeds": out_feeds, "posts": out_posts, "firstSeen": out_seen}, handle, ensure_ascii=False, separators=(",", ":"))
 
     problems = sum(1 for f in out_feeds if f["error"])
     print(f"Saved {len(out_posts)} posts from {len(out_feeds)} feeds ({problems} with problems).")
