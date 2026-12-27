@@ -100,6 +100,7 @@ document.addEventListener('error', (e) => {
     img.replaceWith(span);
   } else if (img.tagName === 'IMG' && img.classList.contains('thumb')) {
     img.remove();
+    holdList();
   }
 }, true);
 
@@ -399,6 +400,7 @@ async function loadPosts() {
   }
   // Only redraws when something changed, so the list doesn't jump while you read.
   if (changed || postsLoadError !== errorBefore) renderAll(); else showUpdated();
+  scrollListBack();
   updateIfStale();
   return ok;
 }
@@ -501,6 +503,8 @@ function setView(v, { push = true } = {}) {
   writeJSON('reader-view', view);
   openedHere = new Set(); // going to another list lets them go
   shownCount = PAGE_SIZE;
+  listAt = null;
+  listWaiting = false;
   renderAll();
   $('#postScroll').scrollTop = 0;
   if (push) showPane('posts');
@@ -737,9 +741,16 @@ async function openPost(id) {
   renderReaderBar();
   showPane('post');
 
+  showText(post);
+}
+
+// Shows the post's title right away and its text once it's there. ready: what has to load first.
+async function showText(post, ready) {
   $('#readerEmpty').hidden = true;
   const myOpen = ++openToken;
   showInFrame(frameHTML(post, '<p class="note">Loading…</p>'));
+  await ready;
+  if (myOpen !== openToken) return;
   let body;
   try { body = await postContent(post); }
   catch { body = '<p class="note">This post’s text couldn’t be loaded. Press Open original to read it on the website.</p>'; }
@@ -778,11 +789,13 @@ function showPane(pane) {
   const layout = $('#layout');
   const from = layout.dataset.pane;
   if (from === pane) return;
+  measureList(); // before the list is hidden
   layout.dataset.pane = pane;
   if (isPhone() && PANES.indexOf(pane) > PANES.indexOf(from)) history.pushState({ pane }, '');
 }
 window.addEventListener('popstate', (e) => {
   $('#layout').dataset.pane = (e.state && e.state.pane) || 'feeds';
+  scrollListBack();
 });
 // A window that was wide (like a phone held sideways) has no history steps for
 // the columns it opened, so they're added when it gets narrow.
@@ -793,6 +806,64 @@ matchMedia('(max-width: 800px)').addEventListener('change', (e) => {
   for (let i = at + 1; i <= pane; i++) history.pushState({ pane: PANES[i] }, '');
   if (at > pane) history.replaceState({ pane: PANES[pane] }, '');
 });
+// ---------- Keeping your place ----------
+// Android closes an app that's been in the background for a while, and the page
+// also reloads itself for a new version. For half a day after you leave, it
+// opens again on the same post or the same spot in the list. How far you'd
+// scrolled inside a post can't be known, because its frame is sealed off.
+// A reload keeps this window's own storage. A phone can also start the app from
+// scratch, which doesn't. A new window on the PC starts fresh.
+
+const PLACE_LASTS = 12 * 3600e3;
+const onTouch = () => matchMedia('(pointer: coarse)').matches;
+let listAt = null;        // the first post showing in the list, and how far down it sits
+let listWaiting = false;  // listAt is from last time, and the list hasn't been scrolled there yet
+const place = (() => {
+  try {
+    const p = JSON.parse(sessionStorage.getItem('reader-place') || (onTouch() ? localStorage.getItem('reader-place') : null));
+    return p && Date.now() - p.at < PLACE_LASTS ? p : null;
+  } catch { return null; }
+})();
+
+function measureList() {
+  const box = $('#postScroll');
+  if (listWaiting || !box.offsetParent) return;
+  const top = box.getBoundingClientRect().top;
+  const first = box.scrollTop > 0 && [...document.querySelectorAll('.post')].find((el) => el.getBoundingClientRect().bottom > top);
+  listAt = first ? { id: first.dataset.id, y: first.getBoundingClientRect().top - top, scroll: box.scrollTop } : null;
+}
+// Goes by the post, not the distance, because new posts may have come in above it.
+function scrollListBack() {
+  const box = $('#postScroll');
+  if (!listWaiting || !index || !box.offsetParent) return;
+  listWaiting = false;
+  const at = postsForView().findIndex((p) => p.id === listAt.id);
+  if (at >= shownCount) { shownCount = at + PAGE_SIZE; renderPosts(); }
+  if (at < 0) { box.scrollTop = listAt.scroll; return; }
+  listHeld = listAt;
+  holdList();
+}
+// A thumbnail that fails to load is removed, which moves the posts under it, so
+// the list is put back until you touch it.
+let listHeld = null;
+function holdList() {
+  const box = $('#postScroll');
+  const el = listHeld && box.offsetParent && document.querySelector(`.post[data-id="${CSS.escape(listHeld.id)}"]`);
+  if (el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - listHeld.y;
+}
+for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, () => { listHeld = null; }, { capture: true, passive: true });
+function savePlace() {
+  measureList();
+  const pane = $('#layout').dataset.pane;
+  const post = current && (!isPhone() || pane === 'post') ? { ...current, feedTitle: feedOf(current).title, feedSite: feedOf(current).site } : null;
+  const text = JSON.stringify({ at: Date.now(), pane, view, list: listAt, opened: [...openedHere], post });
+  try {
+    sessionStorage.setItem('reader-place', text);
+    if (onTouch()) localStorage.setItem('reader-place', text);
+  } catch { /* storage full or blocked */ }
+}
+window.addEventListener('pagehide', savePlace);
+
 // On a phone, open straight to the list you were last looking at (like
 // Unread). The back gesture still goes to the feed list, but Chrome skips
 // history entries added before the first tap, so that entry goes in at the
@@ -800,18 +871,19 @@ matchMedia('(max-width: 800px)').addEventListener('change', (e) => {
 const restored = history.state && history.state.pane && !history.state.beforeFirstTap;
 if (isPhone() && restored) {
   // A reload: this history step and the ones before it are already there.
-  // No post is open after a reload, so the open-post step goes back a step.
-  if (history.state.pane === 'post') { $('#layout').dataset.pane = 'posts'; history.back(); }
+  // If the post isn't opened again, the open-post step goes back a step.
+  if (history.state.pane === 'post' && !(place && place.post)) { $('#layout').dataset.pane = 'posts'; history.back(); }
   else $('#layout').dataset.pane = history.state.pane;
 } else if (isPhone()) {
-  $('#layout').dataset.pane = 'posts';
-  history.replaceState({ pane: 'posts', beforeFirstTap: true }, '');
+  const start = !place || (place.pane === 'post' && !place.post) ? 'posts' : place.pane;
+  $('#layout').dataset.pane = start;
+  history.replaceState({ pane: start, beforeFirstTap: true }, '');
   const addFeedsStep = () => {
     if (!navigator.userActivation || navigator.userActivation.isActive) {
       if (history.state && history.state.beforeFirstTap) {
         const pane = $('#layout').dataset.pane;
         history.replaceState({ pane: 'feeds' }, '');
-        history.pushState({ pane }, '');
+        for (const step of PANES.slice(1, PANES.indexOf(pane) + 1)) history.pushState({ pane: step }, '');
       }
       document.removeEventListener('pointerup', addFeedsStep, true);
       document.removeEventListener('keydown', addFeedsStep, true);
@@ -822,6 +894,12 @@ if (isPhone() && restored) {
 } else {
   history.replaceState({ pane: 'feeds' }, '');
 }
+if (place && place.view === view) {
+  openedHere = new Set(place.opened);
+  listAt = place.list;
+  listWaiting = !!listAt;
+}
+if (place && place.post && (!isPhone() || $('#layout').dataset.pane === 'post')) current = place.post;
 
 // ---------- Actions ----------
 
@@ -1693,7 +1771,7 @@ function checkForUpdates(force) {
 setInterval(() => checkForUpdates(false), 15e3);
 setInterval(showUpdated, 60e3);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (pending.length) { clearTimeout(saveTimer); saveNow(); } else reloadIfUpdated(); }
+  if (document.hidden) { savePlace(); if (pending.length) { clearTimeout(saveTimer); saveNow(); } else reloadIfUpdated(); }
   else if (!reloadIfUpdated(true)) checkForUpdates(true);
 });
 // Coming back to a window that stayed on screen (like after using the phone).
@@ -1716,7 +1794,8 @@ async function checkVersion() {
 }
 function reloadIfUpdated(comingBack) {
   if (!newVersion || pending.length || saving || $('#modal').classList.contains('show')) return false;
-  if (comingBack && current) return false; // don't close the post you're reading
+  if (comingBack && current) return false; // don't lose your place in the post you're reading
+  if (isPhone() && $('#layout').dataset.pane === 'post') return false;
   location.reload();
   return true;
 }
@@ -1732,7 +1811,8 @@ if (!REPO) {
   $('#postsEmpty').textContent = 'Open the reader from its GitHub Pages address to use it.';
 } else {
   lastPostsCheck = lastStateCheck = Date.now();
-  loadPosts();
+  const loaded = loadPosts();
+  if (current) showText(current, loaded);
   if (token) { loadState(); if (pending.length) scheduleSave(1000); }
   else showKeySetup();
 }

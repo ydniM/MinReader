@@ -39,6 +39,11 @@ she asks.
   `checkVersion` compares the `?v=` on Reader.js with the published index.html, and
   `reloadIfUpdated` reloads when the page is left, or when it comes back with no post open,
   once nothing is waiting to be saved.
+- Android closes the app after a while in the background, so `savePlace` keeps the open post and the spot in
+  the list when it's left (`reader-place`, 12 hours): in sessionStorage for reloads, and on touch screens also
+  in localStorage, because the phone can start it from scratch. A new PC window starts fresh. The spot is a
+  post, not a distance, since new posts come in above it. Scrolling inside a post can't be read (sealed frame),
+  so on the phone the page never reloads itself while a post is open.
 - The tap highlight is off (`-webkit-tap-highlight-color` on html), because post rows are
   focusable and Chrome flashed the whole row when a button in it was tapped.
 - `State.json` also holds `feedSort` and `feedOrder` (feed ids), so sorting syncs too.
@@ -73,7 +78,7 @@ she asks.
 - Under 800px wide it shows one column at a time; each step deeper is a history entry so the
   phone's back gesture works. Going from wide to narrow (turning the phone) adds the missing
   steps. A reload keeps the existing history steps (on the open-post
-  step it goes back one, since no post is open after a reload).
+  step it goes back one if the post can't be opened again).
 - Keyboard: post rows are focusable (Enter or Space opens, up/down arrows move), the menu
   key or Shift+F10 opens a row's menu, menus take arrow keys, and dialogs make the page
   behind them inert and give focus back when closed.

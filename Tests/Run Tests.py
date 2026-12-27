@@ -1070,6 +1070,12 @@ def test_phone_panes_and_back(browser):
     ctx.close()
 
 
+LEAVE = "Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))"
+TOP_POST = """(() => { const box = document.querySelector('#postScroll'), top = box.getBoundingClientRect().top;
+  const el = [...document.querySelectorAll('.post')].find((e) => e.getBoundingClientRect().bottom > top);
+  return [el.dataset.id, Math.round(el.getBoundingClientRect().top - top)]; })()"""
+
+
 def test_phone_reload(browser):
     for deep in ("post", "posts"):
         ctx = new_context(browser, phone=True)
@@ -1081,18 +1087,110 @@ def test_phone_reload(browser):
             wait_for(lambda: pane() == "posts", 3)
         length = page.evaluate("history.length")
         page.reload()
-        page.wait_for_selector(".post")
+        page.wait_for_selector(".post", state="attached")
         page.wait_for_timeout(300)
-        row(page, "Cozy post 3").tap() if deep == "posts" else page.tap(".topbar .title")
+        name = "open post" if deep == "post" else "post list"
+        check(f"phone: reloading on the {name} stays there", pane() == deep, pane())
         if deep == "posts":
-            page.go_back()
-            wait_for(lambda: pane() == "posts", 3)
+            row(page, "Cozy post 3").tap()
+        else:
+            check("phone: with the post's text", page.frame_locator("#readerFrame").locator("text=Cozy text 2").count() == 1)
+            page.tap(".topbar .title")
+        page.go_back()
+        check(f"phone: and back from there goes to the post list ({name})", wait_for(lambda: pane() == "posts", 3), pane())
         page.go_back()
         ok = wait_for(lambda: pane() == "feeds", 3)
-        check(f"phone: after reloading on the {'open post' if deep == 'post' else 'post list'}, back still reaches the feed list in the usual steps", ok, pane())
-        check(f"phone: reloading on the {'open post' if deep == 'post' else 'post list'} adds no extra history steps",
+        check(f"phone: after reloading on the {name}, back still reaches the feed list in the usual steps", ok, pane())
+        check(f"phone: reloading on the {name} adds no extra history steps",
               page.evaluate("history.length") <= length, (length, page.evaluate("history.length")))
         ctx.close()
+
+
+def test_phone_place_from_scratch(browser):
+    """Android closed the app while it was in the background, and it starts over."""
+    api("reset", {})
+    ctx = new_context(browser, phone=True)
+    page = open_page(ctx)
+    pane = lambda: page.locator("#layout").get_attribute("data-pane")
+
+    def start_over(hours=0):
+        nonlocal page
+        page.evaluate(LEAVE)
+        page.close()
+        page = ctx.new_page()
+        page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        if hours:
+            page.add_init_script("if (window.top === window.self) { const p = JSON.parse(localStorage.getItem('reader-place')); p.at -= %d; localStorage.setItem('reader-place', JSON.stringify(p)); }" % (hours * 3600e3))
+        page.goto(SITE_URL)
+        page.wait_for_selector(".post", state="attached")
+        page.wait_for_timeout(400)
+
+    page.tap(".posts-col [data-back]")
+    page.tap('[data-view="unread"]')
+    page.evaluate("document.querySelector('#postScroll').scrollTop = 900")
+    page.wait_for_timeout(200)
+    want = page.evaluate(TOP_POST)
+    start_over()
+    check("place: the list comes back at the same post", page.evaluate(TOP_POST) == want and page.locator("#viewTitle").inner_text() == "Unread",
+          (page.evaluate(TOP_POST), want))
+    # A new post came in above while it was closed.
+    # (A reload here would measure wrong: Playwright drops its touch screen while the page unloads.)
+    ctx.route("**/data/index.json*", lambda route: (lambda d: route.fulfill(json=dict(d, updated=d["updated"] + 1, posts=[dict(d["posts"][0], id="ffnew", title="Brand new")] + d["posts"])))(route.fetch().json()))
+    start_over()
+    check("place: even with a new post above it", page.evaluate(TOP_POST) == want and page.locator("text=Brand new").count() == 1, (page.evaluate(TOP_POST), want))
+    ctx.unroute("**/data/index.json*")
+
+    page.evaluate("listHeld = { id: '%s', y: %d }; document.querySelector('.post .thumb').src = '/missing.png'" % tuple(want))
+    wait_for(lambda: page.evaluate("document.querySelectorAll('.post')[0].querySelector('.thumb') === null || document.querySelectorAll('.post .thumb').length < 5"), 4)
+    check("place: and when a thumbnail above it doesn't load", page.evaluate(TOP_POST) == want, (page.evaluate(TOP_POST), want))
+
+    post = page.locator(f'.post[data-id="{want[0]}"] + .post')
+    opened, title = post.get_attribute("data-id"), post.locator(".t").inner_text()
+    post.locator(".t").tap()  # can scroll the list a little first
+    list_at = page.evaluate("[listAt.id, Math.round(listAt.y)]")
+    page.tap("#readBtn")  # marked as unread again
+    start_over()
+    check("place: an open post comes back", pane() == "post" and page.evaluate("current.id") == opened, pane())
+    check("place: with its title and feed name", page.frame_locator("#readerFrame").locator("header .title").inner_text() == title
+          and page.frame_locator("#readerFrame").locator(".meta span").first.inner_text() != "Removed feed")
+    check("place: and without marking it read again", not page.evaluate("isRead(current.id)"))
+    start_over()  # twice in a row, without touching anything
+    page.tap(".read-col [data-back]")
+    check("place: Back goes to the list", wait_for(lambda: pane() == "posts", 3), pane())
+    page.wait_for_timeout(200)
+    check("place: at the same post as before", page.evaluate(TOP_POST) == list_at, (page.evaluate(TOP_POST), list_at))
+    page.go_back()
+    check("place: and then to the feed list", wait_for(lambda: pane() == "feeds", 3), pane())
+    start_over()
+    check("place: the feed list stays the feed list", pane() == "feeds", pane())
+    page.tap('[data-view="unread"]')
+    page.locator(".post .t").nth(1).tap()
+    kept = page.evaluate("current.id")
+    wait_for(lambda: page.evaluate("!pending.length && !saving"), 10)
+    start_over()
+    page.tap(".read-col [data-back]")
+    wait_for(lambda: pane() == "posts", 3)
+    check("place: a post opened from Unread is still listed there", page.locator(f'.post[data-id="{kept}"]').count() == 1)
+    page.locator(".post .t").nth(2).tap()
+    start_over(hours=13)
+    check("place: the next day it opens on the list", pane() == "posts" and page.evaluate("current") is None, pane())
+    check("place: no page errors", not page.errors, page.errors)
+    ctx.close()
+
+
+def test_desktop_place(browser):
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    row(page, "Cozy post 1").click()
+    page.reload()
+    page.frame_locator("#readerFrame").locator("text=Cozy text 1").wait_for()
+    check("place: a reload keeps the open post on the PC", page.locator(".post.active").count() == 1)
+    page.close()
+    page = open_page(ctx)
+    page.wait_for_timeout(300)
+    check("place: a new window on the PC opens no post", page.evaluate("current") is None and page.locator("#readerEmpty").is_visible())
+    ctx.close()
 
 
 def test_phone_touch(browser):
