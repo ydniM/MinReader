@@ -64,14 +64,33 @@ function openLink(url) {
   if (webUrl(url)) window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-// Every feed gets a color by its place in Feeds.json. They're all about as
-// light and strong as the page's lavender, so none of them clash with it or with each other. A feed that isn't in
-// the reader anymore (from an old bookmark) gets one from its id.
-const FEED_COLORS = ['#ffc1bb', '#89e5e9', '#f9e29c', '#b6d5fe', '#ffbcdb', '#beebb4', '#fec598', '#9ae5c4'];
-function feedColor(id) {
-  let n = index ? index.feeds.findIndex((f) => f.id === id) : -1;
-  if (n < 0) n = [...String(id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
-  return FEED_COLORS[n % FEED_COLORS.length];
+// Each feed is a small magazine. These feeds have their own drawing and color (a place in COVERS). Any other
+// feed gets its first letter, and a color by its place in Feeds.json, or from its id if it isn't in the reader anymore.
+const INK = '#2b3a72';
+const COVERS = [['#9fcaf6', '#64a4ea'], ['#c3b4f6', '#9b84ea'], ['#f0b4da', '#e085bb']];
+const DRAWINGS = [
+  ['404media.co', 0, (c) => `<path d="M12 59V29a20 20 0 0 1 40 0v30l-6.7-6-6.6 6-6.7-6-6.6 6-6.7-6z" fill="#fff"/><circle cx="25" cy="30" r="3.5" fill="${INK}" stroke="none"/><circle cx="40" cy="30" r="3.5" fill="${INK}" stroke="none"/>`], // ghost
+  ['arstechnica.com', 1, (c) => `<path d="M22 40l-9 9v9l12-7zM42 40l9 9v9l-12-7z" fill="${c}"/><path d="M32 5c11 9 13 23 9 45H23C19 28 21 14 32 5z" fill="#fff"/><circle cx="32" cy="26" r="6" fill="${c}"/><path d="M27 52l5 9 5-9" fill="${c}"/>`], // rocket
+  ['bungalower.com', 2, (c) => `<path d="M51 60c1-13 0-21-3-29" fill="none"/><path d="M48 31c-8-6-14-3-17 3 5-1 10-2 17-3zM48 31c0-9-6-14-14-13 2 6 7 10 14 13zM48 31c2-9 8-12 14-9-2 5-7 8-14 9zM48 31c7-1 12 3 13 10-5-1-10-5-13-10z" fill="${c}" stroke-width="3"/><path d="M9 40h30v20H9z" fill="#fff"/><path d="M4 41l20-17 20 17z" fill="${c}"/><path d="M20 60V49h8v11z" fill="${c}"/>`], // house
+  ['howtogeek.com', 0, (c) => `<path d="M11 13h42v32H11z" fill="#fff"/><path d="M4 45h56l-4 11H8z" fill="${c}"/><path d="M27 23l-6 6 6 6M37 23l6 6-6 6" fill="none"/>`], // laptop
+  ['lemonhearted.com', 1, (c) => `<path d="M12 30c4-9 13-14 22-12 5 1 8 2 11 5 3 1 6 0 8 2s0 5-1 8c2 13-8 24-21 24-4 0-7-1-10-3-3-1-7 1-9-1s0-6 0-9c-2-4-2-9 0-14z" fill="#fff"/><path d="M42 19c0-9 6-13 15-12 0 8-6 13-15 12z" fill="${c}"/><path d="M30 47c-8-6-9-9-8-12 2-4 6-3 8 0 2-3 6-4 8 0 1 3 0 6-8 12z" fill="${c}"/>`], // lemon
+  ['ohnotheydidnt.livejournal.com', 0, (c) => `<path d="M32 5l8.5 17 19 3-14 13 3.5 19L32 48l-17 9 3.5-19-14-13 19-3z" fill="#fff"/><path d="M15 27h34l-2 8q-2 5-7 4t-6-7h-4q-1 6-6 7t-7-4z" fill="${INK}"/>`], // star
+  ['orlandoweekly.com', 1, (c) => `<path d="M31 45v16M38 45l-1 16" fill="none"/><path d="M50 32c2 11-8 16-18 15-9-1-14-7-11-13 2-5 9-5 9-11 0-4-6-5-8-1l-6 1c0-9 7-14 13-13 8 1 10 9 7 15 5-3 13-1 14 7z" fill="${c}"/><path d="M22 20l-9 3 2 7 6-6" fill="#fff"/><circle cx="27" cy="18" r="1.8" fill="${INK}" stroke="none"/><path d="M46 32q-5 8-13 6" fill="none"/>`], // flamingo
+  ['pbs.org/newshour', 2, (c) => `<path d="M21 4l11 12L43 4" fill="none"/><rect x="5" y="16" width="54" height="40" rx="8" fill="${c}"/><rect x="13" y="24" width="30" height="24" rx="4" fill="#fff"/><circle cx="51" cy="31" r="2.8" fill="${INK}" stroke="none"/><circle cx="51" cy="41" r="2.8" fill="${INK}" stroke="none"/>`], // tv
+  ['smanewstoday.com', 0, (c) => `<path d="M22 14h20M22 50h20M28 24h8M28 40h8" fill="none" stroke="${c}" stroke-width="5"/><path d="M18 5c0 17 28 19 28 37 0 7-4 12-8 17" fill="none"/><path d="M46 5c0 17-28 19-28 37 0 7 4 12 8 17" fill="none"/>`], // helix
+  ['kpgtorrent.neocities.org', 1, (c) => `<path d="M26 32l11 6-14 21q-4 4-8 1t-1-7z" fill="${c}"/><circle cx="39" cy="21" r="16" fill="#fff"/><path d="M25 29q14 10 28-2" fill="none"/>`], // mic
+  ['whatthefuckjusthappenedtoday.com', 2, (c) => `<path d="M14 38h10l4 18H18z" fill="${c}"/><path d="M10 27h12l27-16v42L22 38H10q-5 0-5-5.500T10 27z" fill="#fff"/><path d="M56 24q5 8 0 16" fill="none"/>`], // horn
+  ['ydnim.github.io/MinMusic', 2, (c) => `<circle cx="39" cy="34" r="21" fill="${INK}"/><circle cx="39" cy="34" r="7" fill="${c}" stroke="none"/><path d="M6 11h33v46H6z" fill="#fff"/><path d="M39 27a7 7 0 0 0 0 14z" fill="#fff" stroke="none"/><path d="M19 43V25l11-3v17" fill="none"/><circle cx="16" cy="43" r="3" fill="${INK}"/><circle cx="27" cy="39" r="3" fill="${INK}"/>`], // record
+];
+function coverHTML(feed) {
+  const drawing = DRAWINGS.find(([address]) => String(feed.url || '').includes(address));
+  let n = drawing ? drawing[1] : index ? index.feeds.findIndex((f) => f.id === feed.id) : -1;
+  if (n < 0) n = [...String(feed.id)].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+  const [paper, accent] = COVERS[n % COVERS.length];
+  const letter = esc(([...(feed.title || '').trim()][0] || '?').toUpperCase());
+  return `<svg class="cover" viewBox="0 0 60 78" aria-hidden="true"><rect width="60" height="78" rx="6" fill="${paper}" stroke="none"/><rect x="8" y="8" width="44" height="5" rx="2.5" fill="#fff" stroke="none"/>${drawing
+    ? `<g transform="translate(6 19.5) scale(.75)" stroke="${INK}" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">${drawing[2](accent)}</g>`
+    : `<text x="30" y="58" text-anchor="middle" font-family="'Young Serif',Georgia,serif" font-size="34" fill="${INK}" stroke="none">${letter}</text>`}</svg>`;
 }
 
 // A typed feed address as a full one, or '' if it can't be one.
@@ -80,29 +99,6 @@ function typedAddress(text) {
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
   return !/\s/.test(url) && /[^.]\.[^.]/.test(hostOf(url)) ? url : '';
 }
-
-function faviconHTML(feed) {
-  return `<span class="badge" style="--c:${feedColor(feed.id)}">${faviconImage(feed)}</span>`;
-}
-function faviconImage(feed) {
-  const host = hostOf(feed.site) || hostOf(feed.url);
-  const letter = esc((feed.title || '?').trim().charAt(0).toUpperCase());
-  if (!host) return `<span class="favicon letter">${letter}</span>`;
-  return `<img class="favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64" alt="" loading="lazy" data-letter="${letter}">`;
-}
-// A favicon that fails to load turns into the feed's first letter.
-document.addEventListener('error', (e) => {
-  const img = e.target;
-  if (img.tagName === 'IMG' && img.classList.contains('favicon')) {
-    const span = document.createElement('span');
-    span.className = img.className + ' letter';
-    span.textContent = img.dataset.letter || '?';
-    img.replaceWith(span);
-  } else if (img.tagName === 'IMG' && img.classList.contains('thumb')) {
-    img.remove();
-    holdList();
-  }
-}, true);
 
 // ---------- GitHub storage ----------
 
@@ -540,7 +536,7 @@ function renderFeeds() {
     const warn = f.error ? `<span class="warn-dot" title="${esc(f.error)}">!</span>` : '';
     const extra = addingFeeds.has(f.id) ? '<span class="count">adding…</span>' : `<span class="count">${n || ''}</span>`;
     return `<li data-feed="${esc(f.id)}"><button class="feed-item${view === 'feed:' + f.id ? ' active' : ''}${n ? ' has-unread' : ''}" data-feed="${esc(f.id)}">
-      ${faviconHTML(f)}<span class="nm">${esc(f.title)}</span>${warn}${extra}</button>${addingFeeds.has(f.id) ? '' : `<button class="row-more" tabindex="-1" title="More options" aria-label="More options for ${esc(f.title)}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></button>`}</li>`;
+      ${coverHTML(f)}<span class="nm">${esc(f.title)}</span>${warn}${extra}</button>${addingFeeds.has(f.id) ? '' : `<button class="row-more" tabindex="-1" title="More options" aria-label="More options for ${esc(f.title)}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></button>`}</li>`;
   });
   $('#feedList').innerHTML = list.join('') || '<li class="empty">No feeds yet.</li>';
 }
@@ -556,7 +552,7 @@ function postRowHTML(p) {
     ${postsById.has(p.id) ? `<button data-act="read" title="${read ? 'Mark as unread' : 'Mark as read'}" aria-label="${read ? 'Mark as unread' : 'Mark as read'}"><svg viewBox="0 0 24 24">${read ? ICONS.circle : ICONS.check}</svg></button>` : ''}
     <button data-act="bookmark" class="${marked ? 'on' : ''}" title="${marked ? 'Remove bookmark' : 'Bookmark'}" aria-label="${marked ? 'Remove bookmark' : 'Bookmark'}"><svg viewBox="0 0 24 24">${ICONS.bookmark}</svg></button>
     ${webUrl(p.link) ? `<button data-act="open" title="Open original" aria-label="Open original"><svg viewBox="0 0 24 24">${ICONS.open}</svg></button>` : ''}</span>`;
-  return `<li class="post${cls}${thumb ? ' with-thumb' : ''}${current && current.id === p.id ? ' active' : ''}" style="--c:${feedColor(p.feed)}" data-id="${esc(p.id)}" tabindex="0">
+  return `<li class="post${cls}${thumb ? ' with-thumb' : ''}${current && current.id === p.id ? ' active' : ''}" data-id="${esc(p.id)}" tabindex="0">
     <div class="txt"><div class="t">${esc(p.title)}</div>${p.summary ? `<div class="s">${esc(p.summary)}</div>` : ''}</div>${thumb}
     <div class="m"><span class="fname">${esc(f.title)}</span><span class="ago">${ago(p.date)}</span>${bm}${actions}</div></li>`;
 }
@@ -683,41 +679,42 @@ function refreshCounts() {
 // ---------- Reading a post ----------
 
 const FRAME_CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400..700;1,400..700&family=Vollkorn:wght@700..900&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400..700;1,400..700&family=Young+Serif&display=swap');
   html{background:#fff}
-  body{margin:0;color:#1c1a1f;font-family:'Hanken Grotesk','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-variant-numeric:lining-nums;font-size:18px;line-height:1.62;overflow-wrap:break-word}
+  body{margin:0;color:#2b3a72;font-family:'Hanken Grotesk','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-variant-numeric:lining-nums;font-size:18px;line-height:1.65;overflow-wrap:break-word}
   header{padding:34px 40px 0}
   .in{max-width:680px;margin:0 auto}
+  header .in{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:28px;align-items:center}
+  .cover{grid-area:1/2/3/3;width:76px;height:99px}
   article{padding:30px 40px 72px}
-  .title{display:block;font-family:'Vollkorn',Georgia,serif;font-size:39px;line-height:1.1;font-weight:800;letter-spacing:-.4px;color:inherit;text-decoration:none;text-wrap:balance}
-  a.title:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
-  .meta{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;margin-top:16px}
-  .meta{align-items:center}
-  .meta span:first-child{font-weight:600;padding:1px 10px;border-radius:7px;background:var(--c)}
-  article a{color:#2742c4;text-underline-offset:3px}
-  img,video{max-width:100%;height:auto;border-radius:5px}
+  .title{display:block;align-self:end;font-family:'Young Serif',Georgia,serif;font-size:36px;line-height:1.16;font-weight:400;overflow-wrap:anywhere;color:inherit;text-decoration:none;text-wrap:balance}
+  a.title:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+  .meta{align-self:start;display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;line-height:1.4;margin-top:12px;color:#56628f}
+  .meta span:first-child{font-weight:600;color:#2b3a72}
+  article a{color:#5a45b8;text-underline-offset:3px}
+  img,video{max-width:100%;height:auto;border-radius:10px}
   figure{margin:1.4em 0}
-  figcaption{font-size:15px;line-height:1.4;color:#5e5a63;margin-top:6px}
-  blockquote{margin:1.4em 0;padding:16px 20px;background:#f3f1f4;border-radius:8px}
+  figcaption{font-size:15px;line-height:1.4;color:#56628f;margin-top:6px}
+  blockquote{margin:1.4em 0;padding:16px 20px;background:#edf3fe;border-radius:8px}
   blockquote>:first-child{margin-top:0}
   blockquote>:last-child{margin-bottom:0}
-  pre{overflow-x:auto;background:#f3f1f4;padding:14px;border-radius:8px;font-size:15px}
+  pre{overflow-x:auto;background:#edf3fe;padding:14px;border-radius:8px;font-size:15px}
   code{font-size:.9em}
   table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}
-  td,th{border:1px solid #c9c5cc;padding:6px 9px}
-  h1,h2,h3,h4{font-family:'Vollkorn',Georgia,serif;font-weight:800;line-height:1.2;margin:1.5em 0 .5em}
-  h1{font-size:30px}h2{font-size:27px}h3{font-size:23px}h4{font-size:20px}
-  .in>:first-child{margin-top:0}
-  hr{border:0;border-top:1.5px solid #1c1a1f;margin:2em 0}
-  .note{color:#5e5a63}
+  td,th{border:1px solid #c9d3ea;padding:6px 9px}
+  h1,h2,h3,h4{font-weight:700;line-height:1.25;margin:1.5em 0 .5em}
+  h1{font-size:27px}h2{font-size:24px}h3{font-size:21px}h4{font-size:19px}
+  article .in>:first-child{margin-top:0}
+  hr{border:0;border-top:1.5px solid #c9d3ea;margin:2em 0}
+  .note{color:#56628f}
   /* The same scrollbars as the page's (Reader.css). */
   @media (hover:hover) and (pointer:fine){
     *::-webkit-scrollbar{width:14px;height:14px}
     *::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent}
-    *::-webkit-scrollbar-thumb{min-width:44px;min-height:44px;border:3px solid transparent;border-radius:7px;background:rgba(28,26,31,.55) padding-box}
-    *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(28,26,31,.75)}
+    *::-webkit-scrollbar-thumb{min-width:44px;min-height:44px;border:3px solid transparent;border-radius:7px;background:rgba(43,58,114,.45) padding-box}
+    *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(43,58,114,.7)}
   }
-  @media (max-width:600px){header{padding:22px 18px 0}article{padding:22px 18px 56px}.title{font-size:30px}}
+  @media (max-width:600px){header{padding:24px 20px 0}article{padding:22px 20px 56px}.title{font-size:28px}header .in{column-gap:16px}.cover{width:58px;height:75px}}
 `;
 
 let openToken = 0;
@@ -776,8 +773,8 @@ function frameHTML(post, body) {
   const meta = [f.title, post.author, fullDate(post.date)].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('');
   const title = webUrl(post.link) ? `<a class="title" href="${esc(post.link)}">${esc(post.title)}</a>` : `<div class="title">${esc(post.title)}</div>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><meta name="referrer" content="no-referrer">
-    <meta name="viewport" content="width=device-width, initial-scale=1"><style>${FRAME_CSS}:root{--c:${feedColor(post.feed)}}</style></head>
-    <body><header><div class="in">${title}<div class="meta">${meta}</div></div></header><article><div class="in">${body}</div></article></body></html>`;
+    <meta name="viewport" content="width=device-width, initial-scale=1"><style>${FRAME_CSS}</style></head>
+    <body><header><div class="in">${coverHTML(f)}${title}<div class="meta">${meta}</div></div></header><article><div class="in">${body}</div></article></body></html>`;
 }
 
 // ---------- Phone panes ----------

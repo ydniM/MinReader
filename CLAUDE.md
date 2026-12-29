@@ -94,21 +94,17 @@ she asks.
 
 ## Style
 
-- Redesigned 2026-12-26, drawing on pagebound.co: Vollkorn
-  800/900 for headings, buttons and counts, Hanken Grotesk for everything else (both also in MinKitchen).
-- "Sunrise", the direction Mindy picked out of three (2026-12-26): the page is a soft wash of lavender,
-  pink, peach and blue (`--wash`) behind white panels. All one lavender was too much of one color for her.
-  On the phone the top edge is plain lavender to run into the status bar (`theme-color`).
-- Each main button has its own color through `--b`: aqua Mark read and Add feed, lavender read/unread,
-  yellow Bookmark, lime Open. Ink marks the selected list, pale yellow the open post's row, and the list's title has a pink underline.
-- No clashing colors (Mindy's rule).
-- `feedColor` gives each feed one of 8 pastels by its place in `Feeds.json`. They're about as light and
-  strong as the lavender (OKLCH lightness 0.865, chroma 0.088; yellow and green a little lighter) and only fill small spots: the feed's badge and label.
-  Feed-colored pages and post headers were tried and clashed. Don't bring them back.
-- A post's feed name is a colored tag while unread and plain gray once read.
-- Ink outlines and hard shadows (`2px 3px 0`) are only for things you press and menus. Panels and feed badges get the outline alone. Text on a color is always ink, never gray.
-- No other gradients, and no soft shadows, all-caps labels, colored side stripes, or icons above empty messages.
-- Vollkorn sits high in its line, so buttons and counts use `text-box: trim-both` to center it.
+- "Newsstand", picked by Mindy 2026-12-29 (List layout, Blue and Lilac): an awning with a striped edge, and the feeds as small
+  magazines standing on shelves. It has to stay calm: no quirky fonts, no outlines or hard shadows, and nothing twee or loud.
+  The look before it ("Sunrise", from pagebound.co) is in git history up to 7cd99c3.
+- Young Serif is only for the name and big titles, Hanken Grotesk for everything else.
+- One navy ink (`--ink`) for text, icons, and drawings. The only other colors are blue, lilac, and pink of about the same strength.
+  No warm colors: a peach awning clashed with the cool page. The page is a soft gradient from blue to lilac (`--wash`).
+- `coverHTML` draws a feed's cover, in the list and next to an open post's title. `DRAWINGS` has one for each feed by its address, and
+  any other feed gets its first letter. They're shown 28px wide, so keep drawings simple, and next to each other in different colors.
+- Only the main action has a filled button (lilac). Unread is bold, and read is plain and lighter.
+- The awning's top color is also `theme-color` and in `Manifest.json`, so it runs into the title bar and the phone's status bar.
+- No all-caps labels, colored side stripes, or icons above empty messages.
 - UI text: full, friendly sentences. No dashes as sentence punctuation.
 - File names use proper capitalization and spaces where possible.
 - Don't over-explain in the UI or README: she knows her own app. The README only covers

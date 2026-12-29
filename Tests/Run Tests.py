@@ -1326,25 +1326,38 @@ def test_desktop_new_version_reload(browser):
 # ---------- Run ----------
 
 def test_desktop_colors(browser):
-    """The page keeps its color wash, and a feed's color only fills its badge and label."""
+    """Every feed has a cover in one of the matching colors, and the same one everywhere."""
+    api("reset", {})
     ctx = new_context(browser)
     page = open_page(ctx)
-    bg = lambda sel: page.locator(sel).first.evaluate("e => getComputedStyle(e).backgroundColor")
-    badges = page.locator(".badge").evaluate_all("l => l.map(e => getComputedStyle(e).backgroundColor)")
-    check("colors: every feed has its own color", len(set(badges)) == len(badges) == 7, badges)
-    wash = page.evaluate("getComputedStyle(document.body).backgroundImage")
-    check("colors: the page has the color wash", wash.count("radial-gradient") == 4, wash)
+    paper = "e => e.querySelector('rect').getAttribute('fill')"
+    covers = page.locator(".feed-item .cover")
+    check("covers: every feed has one", covers.count() == page.locator(".feed-item").count() == 7, covers.count())
+    colors = covers.evaluate_all("l => l.map(e => e.querySelector('rect').getAttribute('fill'))")
+    check("covers: they use the three matching colors", len(set(colors)) == 3, colors)
+    garden = page.locator(".feed-item", has_text="Garden Notes").locator(".cover")
+    check("covers: a feed without a drawing gets its first letter", garden.locator("text").text_content() == "G")
     row(page, "Garden post 1").click()
-    main = [bg(s) for s in ("#markAllBtn", "#readBtn", "#bookmarkBtn", "#openBtn")]
-    check("colors: each main button has its own color", len(set(main)) == 4, main)
     frame = page.frame_locator("#readerFrame")
-    frame.locator("header .title").wait_for()
-    color = lambda sel: frame.locator(sel).first.evaluate("e => getComputedStyle(e).backgroundColor")
-    garden = page.locator(".feed-item", has_text="Garden Notes").locator(".badge").evaluate("e => getComputedStyle(e).backgroundColor")
-    check("colors: a feed's badge and labels match", color(".meta span") == garden == bg(".post.active .fname"), (color(".meta span"), garden))
-    check("colors: a feed's color doesn't fill the open post's header or row",
-          color("header") == "rgba(0, 0, 0, 0)" and bg(".reader-bar") == "rgb(255, 255, 255)" and bg(".post.active") != garden)
-    check("colors: no page errors", not page.errors, page.errors)
+    frame.locator("header .cover").wait_for()
+    check("covers: the open post shows the same one", frame.locator("header .cover").evaluate(paper) == garden.evaluate(paper))
+    drawn = page.evaluate("(feeds) => feeds.map((f) => [f.url, coverHTML({ id: 'x', ...f })])",
+                          json.load(open(os.path.join(REPO, "Feeds.json"), encoding="utf-8"))["feeds"])
+    check("covers: a drawing is whole, not cut off by its cover", all(page.evaluate("""(html) => {
+      const box = document.createElement('div');
+      box.innerHTML = html;
+      document.body.append(box);
+      const g = box.querySelector('g');
+      const b = g && g.getBBox();
+      box.remove();
+      return !g || (b.x >= 0 && b.y >= 0 && b.x + b.width <= 66 && b.y + b.height <= 72);
+    }""", html) for _, html in drawn))
+    odd = page.evaluate("[{ id: 'a', title: '  ' }, { id: 'b' }, { id: 'c', title: '<b>' }, { id: 'd', title: '\U0001F98A news' }].map((f) => { const d = document.createElement('div'); d.innerHTML = coverHTML(f); return d.textContent; })")
+    check("covers: odd feed names still work", odd == ["?", "?", "<", "\U0001F98A"], odd)
+    page.evaluate("index.feeds[0].title = 'What The Fuck Just Happened Today?'; renderAll()")
+    check("covers: a long feed name shows whole next to its cover",
+          page.locator(".feed-item .nm").first.evaluate("e => e.scrollHeight <= e.clientHeight + 1 && e.getBoundingClientRect().height < e.closest('button').clientHeight"))
+    check("covers: no page errors", not page.errors, page.errors)
     ctx.close()
 
 
