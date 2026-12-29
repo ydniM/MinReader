@@ -744,8 +744,8 @@ const FRAME_CSS = `
   @media (hover:hover) and (pointer:fine){
     *::-webkit-scrollbar{width:14px;height:14px}
     *::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent}
-    *::-webkit-scrollbar-thumb{min-width:44px;min-height:44px;border:3px solid transparent;border-radius:7px;background:rgba(43,58,114,.45) padding-box}
-    *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(43,58,114,.7)}
+    *::-webkit-scrollbar-thumb{min-width:44px;min-height:44px;border:3px solid transparent;border-radius:7px;background:#8dbcea padding-box}
+    *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:#679fd9}
   }
   @media (max-width:600px){header{padding:24px 20px 0}article{padding:22px 20px 56px}.title{font-size:28px}header .in{column-gap:16px}.cover{width:58px;height:75px}}
 `;

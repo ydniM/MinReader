@@ -91,7 +91,7 @@ she asks.
   on the icons in `Manifest.json` and `index.html` when the drawing changes.
 
 - Scroll bars are the browser's own, styled with `::-webkit-scrollbar` (Reader.css, and again in `FRAME_CSS` for the open
-  post). Mindy needs to click and drag them, so never hide them or draw them with a script. They only apply with a mouse;
+  post): 8px wide to look at and 14px to grab, like in every Min app, in the awning's blue. Mindy needs to click and drag them, so never hide them or draw them with a script. They only apply with a mouse;
   the phone keeps its own.
 - The labels on the top buttons shorten by their column's own width (container queries), not the window's,
   because the columns can be dragged. `test_desktop_every_width` checks 320 to 1940.

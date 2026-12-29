@@ -21,8 +21,8 @@
 @media (hover:hover) and (pointer:fine){
   *::-webkit-scrollbar{width:14px;height:14px}
   *::-webkit-scrollbar-track,*::-webkit-scrollbar-corner{background:transparent}
-  *::-webkit-scrollbar-thumb{min-width:44px;min-height:44px;border:3px solid transparent;border-radius:7px;background:rgba(43,58,114,.45) padding-box}
-  *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(43,58,114,.7)}
+  *::-webkit-scrollbar-thumb{min-width:44px;min-height:44px;border:3px solid transparent;border-radius:7px;background:#8dbcea padding-box}
+  *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:#679fd9}
   /* Keeps the ends of the bar clear of the panels' rounded corners. */
   .post-scroll::-webkit-scrollbar-track{margin-bottom:8px}
   .sheet::-webkit-scrollbar-track{margin-block:12px}
