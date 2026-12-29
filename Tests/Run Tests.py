@@ -366,7 +366,7 @@ def test_python_version_stamp(site):
                 handle.write(extra)
             subprocess.run(["bash", "-e", "-c", block], cwd=folder, check=True, env={**os.environ, "GITHUB_SHA": commit})
             with open(os.path.join(folder, "site", "index.html"), encoding="utf-8") as handle:
-                return re.findall(r"\?v=([\w-]+)", handle.read())
+                return re.findall(r"Reader\.(?:css|js)\?v=([\w-]+)", handle.read())
         finally:
             shutil.rmtree(folder, ignore_errors=True)
     first = stamp("a" * 40)
@@ -716,7 +716,7 @@ def test_desktop_installable(browser):
     check("desktop: the manifest has no errors", not manifest.get("errors"), manifest.get("errors"))
     data = json.loads(manifest["data"])
     maskable = [i for i in data["icons"] if "maskable" in i.get("purpose", "")]
-    check("desktop: the maskable icon is its own file", maskable and all(i["src"] not in ("Icon-512.png", "Icon-192.png") for i in maskable), maskable)
+    check("desktop: the maskable icon is its own file", maskable and all(i["src"].split("?")[0] not in ("Icon-512.png", "Icon-192.png") for i in maskable), maskable)
     for icon in data["icons"]:
         res = page.request.get(SITE_URL + icon["src"])
         check(f"desktop: icon {icon['src']} is published", res.ok)

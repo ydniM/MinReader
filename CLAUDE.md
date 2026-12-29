@@ -82,9 +82,10 @@ she asks.
 - Keyboard: post rows are focusable (Enter or Space opens, up/down arrows move), the menu
   key or Shift+F10 opens a row's menu, menus take arrow keys, and dialogs make the page
   behind them inert and give focus back when closed.
-- Icon: a bookmark with the feed symbol on it. `Icon.svg` switches to a simpler drawing at 22px and
-  smaller, for browser tabs. `Icon-Maskable.png` is a full-bleed version with the bookmark scaled to
-  80%, so Android's masks don't crop it.
+- Icon: a bookmark with the feed symbol, under an awning, on blue (picked by Mindy 2026-12-29). `Icon.svg` switches to a simpler
+  drawing at 26px and smaller, and to one drawn pixel by pixel for browser tabs. `Icon-Maskable.png` fills the whole square with the
+  bookmark at 78%, so Android's masks don't crop it. Chrome only notices a new icon when its address changes, so raise the `?v=`
+  on the icons in `Manifest.json` and `index.html` when the drawing changes.
 
 - Scroll bars are the browser's own, styled with `::-webkit-scrollbar` (Reader.css, and again in `FRAME_CSS` for the open
   post). Mindy needs to click and drag them, so never hide them or draw them with a script. They only apply with a mouse;
