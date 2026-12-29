@@ -30,6 +30,9 @@ she asks.
   devices never overwrite each other. Open tabs share that one queue: each change has a
   `key`, the queue is always re-read from localStorage before it's changed, saves take a
   Web Lock (`minreader-save`), and the `storage` event shows other tabs' changes.
+- Checks for posts and progress name the version they already have (`indexTag`, `savedSha`), so nothing is downloaded when
+  nothing changed. Right after a save GitHub can still answer with the version before it, which `outdated` ignores for a minute.
+- A bookmark made while its text can't load is saved without it, and `lateText` gets the text when it's saved to GitHub.
 - Every request gives up after 30 seconds (`REQUEST_LIMIT`), since a phone can freeze one in the
   background forever. Other devices' progress loads every 30 seconds, and when the page or
   its window comes back (`focus`, `visibilitychange`, `pageshow`), even with changes

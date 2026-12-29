@@ -71,13 +71,12 @@ h2,h3,.title{font-family:var(--serif);font-weight:400}
 @media (hover:hover){.linkbtn:hover{text-decoration-thickness:2px}}
 
 /* Three columns: the feeds sit straight on the color, the posts and the open post on white. */
-.layout{--w1:270px;--w2:410px;flex:1;min-height:0;display:grid;grid-template-columns:var(--w1) var(--gap) var(--w2) var(--gap) minmax(0,1fr);padding:0 var(--gap) var(--gap)}
+.layout{--w1:270px;--w2:410px;position:relative;flex:1;min-height:0;display:grid;grid-template-columns:var(--w1) var(--gap) var(--w2) var(--gap) minmax(0,1fr);padding:0 var(--gap) var(--gap)}
 .gutter{position:relative;cursor:col-resize;touch-action:none}
 .gutter::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:48px;margin:-24px 0 0 -2px;border-radius:4px;background:var(--ink);opacity:0;transition:opacity .15s}
 .gutter:hover::after,.gutter.active::after{opacity:1}
 body.resizing,body.resizing *{cursor:col-resize !important;user-select:none}
 body.resizing iframe{pointer-events:none}
-.layout{position:relative}
 .col{position:relative;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .posts-col,.read-col{border-radius:14px}
 /* What fits in their top bars depends on each column's own width. */
@@ -252,6 +251,7 @@ body.resizing iframe{pointer-events:none}
 /* Medium screens: narrower columns */
 @media (max-width:1180px){
   .layout{--w1:230px;--w2:330px}
+  .warn-dot{margin:0 -6px} /* or a two-line feed name gets cut off */
 }
 
 /* Short windows, like a phone held sideways: the whole feeds column scrolls,
@@ -263,10 +263,11 @@ body.resizing iframe{pointer-events:none}
 
 /* Phones: one column at a time, with a back button */
 @media (max-width:800px){
+  .warn-dot{margin:0}
   :root{--gap:0px;--top-h:50px;--header-h:84px}
   .topbar{padding:0 12px 34px 20px}
   .topbar .title{font-size:25px}
-  .layout{display:block;padding:0;position:relative}
+  .layout{display:block;padding:0}
   .gutter{display:none}
   .col{position:absolute;inset:0;border-radius:0;display:none}
   .posts-col,.read-col{background:none}

@@ -118,8 +118,10 @@ async function gh(path, options = {}) {
       Authorization: `Bearer ${token}`,
       'X-GitHub-Api-Version': '2022-11-28',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.unless ? { 'If-None-Match': `"${options.unless}"` } : {}),
     },
   });
+  if (options.unless && res.status === 304) return { same: true };
   if (!res.ok) {
     let msg = res.statusText;
     try { msg = (await res.json()).message || msg; } catch { /* not JSON */ }
@@ -143,10 +145,12 @@ function fromBase64(b64) {
   return new TextDecoder().decode(bytes);
 }
 
-// Returns { text, sha }, or null if the file doesn't exist yet.
-async function getFile(path) {
+// Returns { text, sha }, or null if the file doesn't exist yet. If the file is still
+// the version with the sha in unless, GitHub sends nothing and it returns { same: true }.
+async function getFile(path, unless) {
   try {
-    const data = await gh(`contents/${encodeURI(path)}`);
+    const data = await gh(`contents/${encodeURI(path)}`, { unless });
+    if (data.same) return data;
     // GitHub leaves out the text of files over 1 MB, so those are downloaded on their own.
     if (data.encoding === 'none' && data.size > 0) return { text: await gh(`contents/${encodeURI(path)}`, { raw: true }), sha: data.sha };
     return { text: fromBase64(data.content || ''), sha: data.sha };
@@ -183,6 +187,10 @@ let syncStatus = 'ok';
 let saveTimer = null;
 let saving = false;
 let saveCount = 0; // goes up with every save, so an older copy loaded meanwhile is ignored
+let savedSha = ''; // which version of State.json "saved" is, if known
+const replacedAt = new Map(); // sha of each version saved over here -> when
+// For a moment after a save, GitHub can still answer with the version before it.
+const outdated = (sha) => Date.now() - (replacedAt.get(sha) || 0) < 60e3;
 
 function applyOp(s, op) {
   if (op.op === 'read') for (const id of op.ids) s.read[id] = op.t;
@@ -224,7 +232,7 @@ function change(op) {
 // Another tab changed the queue or saved: show what it did.
 window.addEventListener('storage', (e) => {
   if (e.key === 'reader-pending' && pendingStored) pending = readJSON('reader-pending', []);
-  else if (e.key === 'reader-saved') { saved = readJSON('reader-saved', saved); saveCount++; }
+  else if (e.key === 'reader-saved') { saved = readJSON('reader-saved', saved); savedSha = ''; saveCount++; }
   else return;
   const merged = applyAll(saved, pending);
   if (JSON.stringify(merged) !== JSON.stringify(state)) { state = merged; renderAll(); } else showSync();
@@ -280,7 +288,8 @@ async function saveQueue() {
     // Bookmarked posts' text is saved as its own file first.
     for (const op of batch) {
       if (op.done) continue;
-      if (op.op === 'bookmark' && op.html != null) {
+      if (op.op === 'bookmark') {
+        if (op.html == null) op.html = await lateText(op.post);
         try { await putFile(`Bookmarks/${op.post.id}.html`, op.html, null, 'Save bookmarked post'); }
         catch (err) { if (err.status !== 422) throw err; } // 422: the file is already there
       } else if (op.op === 'unbookmark') {
@@ -297,8 +306,9 @@ async function saveQueue() {
     const base = remote ? JSON.parse(remote.text) : emptyState();
     const next = applyAll(base, batch);
     prune(next);
+    let sha;
     try {
-      await putFile('State.json', JSON.stringify(next), remote && remote.sha, 'Update reading progress');
+      sha = await putFile('State.json', JSON.stringify(next), remote && remote.sha, 'Update reading progress');
     } catch (err) {
       if ((err.status === 409 || err.status === 422) && ++conflicts < 5) { // another device saved first: reload and try again
         await new Promise((r) => setTimeout(r, 800 * conflicts));
@@ -310,9 +320,19 @@ async function saveQueue() {
     pending = freshPending().filter((op) => !done.has(op.key));
     writePending();
     saved = next;
+    savedSha = sha;
+    if (remote) replacedAt.set(remote.sha, Date.now());
+    replacedAt.delete(sha); // undoing something can bring an earlier version back
     saveCount++;
     writeJSON('reader-saved', saved);
   }
+}
+
+// The text of a post that couldn't be loaded when it was bookmarked, like during a
+// bad connection. If it's really gone, the bookmark still works with Open original.
+async function lateText(post) {
+  if (!index && !(await loadPosts())) throw new Error('The posts aren’t loaded yet.');
+  try { return await postContent(post); } catch { return ''; }
 }
 
 // Loads the latest progress saved by any device.
@@ -320,16 +340,18 @@ async function loadState() {
   if (!token) return;
   const countBefore = saveCount;
   try {
-    const remote = await getFile('State.json');
+    const remote = await getFile('State.json', savedSha);
     // A save that finished meanwhile already has a newer copy than this one.
     if (saving || saveCount !== countBefore) return;
+    const wasDenied = syncStatus === 'denied';
+    if (wasDenied) { syncStatus = 'ok'; showSync(); if (pending.length) scheduleSave(500); } // the key works again
+    if (remote && (remote.same || outdated(remote.sha))) return;
     const fresh = remote ? JSON.parse(remote.text) : emptyState();
     fresh.read = fresh.read || {};
     fresh.bookmarks = fresh.bookmarks || {};
     for (const b of Object.values(fresh.bookmarks)) { b.link = webUrl(b.link); b.image = webUrl(b.image); }
-    const wasDenied = syncStatus === 'denied';
-    if (wasDenied) { syncStatus = 'ok'; if (pending.length) scheduleSave(500); } // the key works again
-    if (JSON.stringify(fresh) === JSON.stringify(saved) && !wasDenied) return; // nothing new: don't redraw
+    savedSha = remote ? remote.sha : '';
+    if (JSON.stringify(fresh) === JSON.stringify(saved)) return; // nothing new: don't redraw
     saved = fresh;
     writeJSON('reader-saved', saved);
     state = applyAll(saved, pending);
@@ -354,6 +376,7 @@ function showSync() {
 // ---------- Posts ----------
 
 let index = null;              // contents of data/index.json
+let indexTag = '';             // its version, so it's only downloaded again when it changed
 let feedsById = new Map();
 let postsById = new Map();
 let postsLoadError = '';
@@ -364,10 +387,11 @@ async function loadPosts() {
   const errorBefore = postsLoadError;
   let changed = !index, ok = false;
   try {
-    const res = await fetch(`data/index.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(REQUEST_LIMIT) });
+    const res = await fetch(`data/index.json?t=${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(REQUEST_LIMIT), headers: indexTag ? { 'If-None-Match': indexTag } : {} });
     if (res.status === 404) throw new Error('first');
-    if (!res.ok) throw new Error(res.statusText);
-    const data = await res.json();
+    if (!res.ok && res.status !== 304) throw new Error(res.statusText);
+    const data = res.status === 304 ? index : await res.json();
+    if (res.ok) indexTag = res.headers.get('ETag') || '';
     if (!index || data.updated !== index.updated) {
       changed = true;
       for (const f of data.feeds) f.site = webUrl(f.site);
@@ -530,15 +554,18 @@ function renderFeeds() {
   document.querySelector('[data-count="unread"]').textContent = total || '';
   document.title = (total ? `(${total}) ` : '') + 'MinReader';
   document.querySelector('[data-count="bookmarks"]').textContent = Object.keys(state.bookmarks).length || '';
-  document.querySelectorAll('.view-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.view-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.view === view);
+    b.setAttribute('aria-current', b.dataset.view === view);
+  });
   const list = visibleFeeds(counts).map((f) => {
     const n = addingFeeds.has(f.id) ? 0 : counts.get(f.id) || 0;
     const warn = f.error ? `<span class="warn-dot" title="${esc(f.error)}">!</span>` : '';
     const extra = addingFeeds.has(f.id) ? '<span class="count">adding…</span>' : `<span class="count">${n || ''}</span>`;
-    return `<li data-feed="${esc(f.id)}"><button class="feed-item${view === 'feed:' + f.id ? ' active' : ''}${n ? ' has-unread' : ''}" data-feed="${esc(f.id)}">
+    return `<li data-feed="${esc(f.id)}"><button class="feed-item${view === 'feed:' + f.id ? ' active' : ''}${n ? ' has-unread' : ''}" data-feed="${esc(f.id)}" aria-current="${view === 'feed:' + f.id}">
       ${coverHTML(f)}<span class="nm">${esc(f.title)}</span>${warn}${extra}</button>${addingFeeds.has(f.id) ? '' : `<button class="row-more" tabindex="-1" title="More options" aria-label="More options for ${esc(f.title)}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg></button>`}</li>`;
   });
-  $('#feedList').innerHTML = list.join('') || '<li class="empty">No feeds yet.</li>';
+  keepFocus(() => { $('#feedList').innerHTML = list.join('') || '<li class="empty">No feeds yet.</li>'; });
 }
 
 function postRowHTML(p) {
@@ -633,13 +660,18 @@ function setLabel(button, long, short) {
   button.title = long;
 }
 
-// Redrawing replaces post rows, so this puts keyboard focus back on the
-// same post (and the same button in it) afterwards.
+// Redrawing replaces the rows of posts and feeds, so this puts keyboard focus back
+// on the same row (and the same button in it) afterwards.
 function keepFocus(draw) {
   const el = document.activeElement;
-  const row = el && el.closest && el.closest('.post');
+  const row = el && el.closest && el.closest('.post, .feed-list li[data-feed]');
   draw();
   if (!row || document.contains(el)) return;
+  if (row.dataset.feed) {
+    const feed = document.querySelector(`.feed-item[data-feed="${CSS.escape(row.dataset.feed)}"]`);
+    if (feed) feed.focus({ preventScroll: true });
+    return;
+  }
   const again = document.querySelector(`.post[data-id="${CSS.escape(row.dataset.id)}"]`);
   const target = again && ((el.dataset.act && again.querySelector(`[data-act="${el.dataset.act}"]`)) || again);
   if (target) target.focus({ preventScroll: true });
@@ -690,6 +722,7 @@ const FRAME_CSS = `
   .title{display:block;align-self:end;font-family:'Young Serif',Georgia,serif;font-size:36px;line-height:1.16;font-weight:400;overflow-wrap:anywhere;color:inherit;text-decoration:none;text-wrap:balance}
   a.title:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
   .meta{align-self:start;display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;line-height:1.4;margin-top:12px;color:#56628f}
+  .meta span{overflow-wrap:anywhere}
   .meta span:first-child{font-weight:600;color:#2b3a72}
   article a{color:#5a45b8;text-underline-offset:3px}
   img,video{max-width:100%;height:auto;border-radius:10px}
@@ -987,7 +1020,7 @@ async function toggleBookmark(post) {
   const old = state.bookmarks[post.id];
   if (old) {
     // Keeps the text before its saved copy is deleted, so Undo can put it back.
-    const text = postContent(old).catch(() => '');
+    const text = postContent(old).catch(() => null);
     removedText.set(post.id, text);
     change({ op: 'unbookmark', id: post.id });
     toast('Bookmark removed.', async () => { if (!state.bookmarks[old.id]) addBookmark(old, await text); });
@@ -1003,7 +1036,7 @@ async function addBookmark(post, html) {
   if (html == null) {
     bookmarking.add(post.id);
     try { html = await postContent(post); }
-    catch { html = (await removedText.get(post.id)) || ''; /* without text, the bookmark still works with Open original */ }
+    catch { html = await removedText.get(post.id); /* if that's empty too, saving tries again (lateText) */ }
     bookmarking.delete(post.id);
   }
   const f = feedOf(post);
@@ -1330,12 +1363,12 @@ function openMenu(items, x, y, fromKeys) {
   menu.onclick = null;
   menu.innerHTML = '';
   for (const item of items) {
-    if (item === '-') { menu.insertAdjacentHTML('beforeend', '<div class="menu-sep"></div>'); continue; }
-    if (item.heading) { menu.insertAdjacentHTML('beforeend', `<div class="menu-head">${esc(item.heading)}</div>`); continue; }
+    if (item === '-') { menu.insertAdjacentHTML('beforeend', '<div class="menu-sep" role="separator"></div>'); continue; }
     const b = document.createElement('button');
-    b.className = 'menu-item' + (item.danger ? ' danger' : '') + (item.checked ? ' checked' : '');
+    b.className = 'menu-item' + (item.danger ? ' danger' : '');
+    b.setAttribute('role', 'menuitem');
     b.disabled = !!item.disabled;
-    b.innerHTML = `<svg viewBox="0 0 24 24">${item.checked ? ICONS.check : ICONS[item.icon] || ''}</svg><span>${esc(item.label)}</span>`;
+    b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[item.icon]}</svg><span>${esc(item.label)}</span>`;
     b.addEventListener('click', () => { closeMenu(); item.onClick(); });
     menu.appendChild(b);
   }
@@ -1345,6 +1378,7 @@ function placeMenu(x, y, fromKeys) {
   const menu = $('#menu');
   if (menu.hidden) menuReturn = document.activeElement;
   menu.hidden = false;
+  menu.style.left = menu.style.top = '0'; // where it was last could leave it no room, and squeeze it
   const r = menu.getBoundingClientRect();
   menu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
   menu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
@@ -1430,12 +1464,12 @@ const ARROW_DOWN = '<path d="M12 5v14M6 13l6 6 6-6"/>';
 function showSortMenu(x, y, fromKeys) {
   const now = state.feedSort || 'az';
   const menu = $('#menu');
-  menu.innerHTML = '<div class="menu-head">Sort feeds</div>' + SORT_ROWS.map((row, i) => {
+  menu.innerHTML = '<div class="menu-head" aria-hidden="true">Sort feeds</div>' + SORT_ROWS.map((row, i) => {
     const active = now === row.up || now === row.down;
     const arrows = row.down ? `<span class="sort-dirs">
-        <button class="dir${now === row.up ? ' on' : ''}" data-sort="${row.up}" title="${row.upTitle}" aria-label="${row.label}, ${row.upTitle}"><svg viewBox="0 0 24 24">${ARROW_UP}</svg></button>
-        <button class="dir${now === row.down ? ' on' : ''}" data-sort="${row.down}" title="${row.downTitle}" aria-label="${row.label}, ${row.downTitle}"><svg viewBox="0 0 24 24">${ARROW_DOWN}</svg></button></span>` : '';
-    return `<div class="sort-row${active ? ' active' : ''}"><button class="menu-item${active ? ' checked' : ''}" data-row="${i}"><svg viewBox="0 0 24 24">${active ? ICONS.check : ''}</svg><span>${row.label}</span></button>${arrows}</div>`;
+        <button role="menuitemradio" aria-checked="${now === row.up}" class="dir${now === row.up ? ' on' : ''}" data-sort="${row.up}" title="${row.upTitle}" aria-label="${row.label}, ${row.upTitle}"><svg viewBox="0 0 24 24">${ARROW_UP}</svg></button>
+        <button role="menuitemradio" aria-checked="${now === row.down}" class="dir${now === row.down ? ' on' : ''}" data-sort="${row.down}" title="${row.downTitle}" aria-label="${row.label}, ${row.downTitle}"><svg viewBox="0 0 24 24">${ARROW_DOWN}</svg></button></span>` : '';
+    return `<div class="sort-row${active ? ' active' : ''}"><button role="menuitemradio" aria-checked="${active}" class="menu-item${active ? ' checked' : ''}" data-row="${i}"><svg viewBox="0 0 24 24">${active ? ICONS.check : ''}</svg><span>${row.label}</span></button>${arrows}</div>`;
   }).join('');
   menu.onclick = (e) => {
     const dir = e.target.closest('[data-sort]');

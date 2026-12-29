@@ -75,9 +75,15 @@ def feed_id(url):
     return short_hash(url.strip(), 8)
 
 
+# Tags that sit inside a line of text, so taking them out leaves no gap.
+INLINE_TAGS = re.compile(r"(?:</?(?:a|abbr|b|cite|code|del|em|font|i|ins|kbd|mark|q|s|small|span|strong|sub|sup|time|u)(?:\s[^>]*)?>)+", re.I)
+
+
 def plain_text(fragment):
     """The text of an HTML fragment, without tags."""
     text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", fragment or "", flags=re.S | re.I)
+    # One ending right where the next begins (like two links in a row) still gets a space.
+    text = INLINE_TAGS.sub(lambda tags: " " if re.search(r"</.*<[^/]", tags.group(), re.S) else "", text)
     text = re.sub(r"<[^>]+>", " ", text)
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
@@ -139,6 +145,13 @@ def entry_time(entry):
     return None
 
 
+def entry_author(entry):
+    # RSS writes authors as "someone@example.com (Their Name)".
+    author = plain_text(entry.get("author", ""))
+    named = re.fullmatch(r"\S+@\S+ \((.+)\)", author)
+    return named.group(1) if named else author
+
+
 def entry_image(entry, content, base_url):
     for thumb in entry.get("media_thumbnail") or []:
         if web_url(thumb.get("url"), base_url):
@@ -195,18 +208,10 @@ def download(url):
 
 def fetch_feed(feed):
     """Returns (parsed feed, error message). Tries a website's advertised feed
-    if the address turns out to be a normal web page, and old.reddit.com if
-    Reddit refuses the request."""
+    if the address turns out to be a normal web page."""
     url = feed["url"]
     try:
-        try:
-            response = download(url)
-        except requests.HTTPError as error:
-            host = urlparse(url).hostname or ""
-            if host.endswith("reddit.com") and error.response is not None and error.response.status_code in (403, 429):
-                response = download(re.sub(r"//(www\.)?reddit\.com", "//old.reddit.com", url, count=1))
-            else:
-                raise
+        response = download(url)
         parsed = parse(response.content, response.headers.get("content-type", ""))
         if not parsed.entries and not parsed.feed.get("title"):
             found = find_feed_link(response.text, response.url)
@@ -351,7 +356,7 @@ def main():
                     "feed": fid,
                     "title": text_of(entry.get("title", ""), entry.get("title_detail")) or "(No title)",
                     "link": link,
-                    "author": plain_text(entry.get("author", "")),
+                    "author": entry_author(entry),
                     "date": when,
                     "summary": plain_text(raw)[:240],
                     "image": image,

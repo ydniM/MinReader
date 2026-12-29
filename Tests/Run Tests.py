@@ -261,6 +261,9 @@ def test_python_odd_feeds(site):
             item("Broken link post", "http://[link", 1, '<p>Text <a href="http://[link">bad</a><img src="http://[pic"></p>', guid="odd-1"),
             item("Comma image post", "https://odd.example/2", 2,
                  '<img src="https://odd.example/w_9,c_1/a.jpg" srcset="https://odd.example/w_1,c_1/a.jpg 1x,https://odd.example/w_2,c_1/a.jpg 2x, https://odd.example/w_3,c_1/a.jpg, /b.jpg 4x">'),
+            item("Inline tags post", "https://odd.example/4", 3,
+                 '<p>A <b>bold</b>, (<i>really</i>) <a href="/x">good</a> “<em>word</em>”.</p><p>Next</p><a href="/1">one</a><a href="/2">two</a>',
+                 extra="<author>someone@odd.example (Some One)</author>"),
             "<item><title>Undated post</title><guid>odd-3</guid><description>No date</description></item>",
         ]))
     folder = tempfile.mkdtemp(prefix="minreader-odd-")
@@ -284,6 +287,9 @@ def test_python_odd_feeds(site):
         data = load()
         titles = {p["title"]: p for p in data["posts"]}
         check("python: that post is still listed, without the broken link", titles.get("Broken link post", {}).get("link") == "", titles.get("Broken link post"))
+        inline = titles["Inline tags post"]
+        check("python: a snippet has no stray spaces around bold words and links", inline["summary"] == "A bold, (really) good “word”. Next one two", inline["summary"])
+        check("python: an author is a name, without the email address", inline["author"] == "Some One", inline["author"])
         pid = titles["Comma image post"]["id"]
         with open(os.path.join(folder, "data", "content", pid[:2] + ".json"), encoding="utf-8") as handle:
             body = json.load(handle)[pid]
@@ -637,6 +643,108 @@ def test_desktop_keyboard(browser):
     ctx.close()
 
 
+def test_desktop_screen_reader(browser):
+    """Focus and names that only keyboards and screen readers notice."""
+    api("reset", {})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    page.focus('.feed-item:has-text("Cozy Blog")')
+    page.keyboard.press("Enter")
+    check("reader: opening a feed with the keyboard keeps focus on it", page.evaluate("document.activeElement.textContent.includes('Cozy Blog')"))
+    check("reader: the open feed is marked as the current one", "Cozy Blog" in page.locator('[aria-current="true"]').first.inner_text() and page.locator('[aria-current="true"]').count() == 1)
+    row(page, "Cozy post 1").click()
+    page.set_viewport_size({"width": 830, "height": 700})
+    check("reader: Open original keeps its name when only its icon shows",
+          not page.locator("#openBtn .short").is_visible() and page.get_by_role("link", name="Open original").count() == 1)
+    page.click("#sortBtn")
+    check("reader: the sort menu says what's picked", page.get_by_role("menuitemradio", name="Name", exact=True).get_attribute("aria-checked") == "true")
+    ctx.close()
+
+
+def test_phone_menu_width(browser):
+    """A menu isn't squeezed by where the last one was."""
+    api("reset", {})
+    ctx = new_context(browser, phone=True)
+    page = open_page(ctx)
+    page.evaluate("showPane('feeds')")
+    page.locator("#sortBtn").tap()
+    page.evaluate("closeMenu(); setView('feed:' + index.feeds[0].id)")
+    page.locator("#moreFeedBtn").tap()
+    height = page.locator('.menu-item:has-text("Rename")').bounding_box()["height"]
+    check("phone: menu items fit on one line", height < 55, height)
+    ctx.close()
+
+
+def test_phone_long_author(browser):
+    api("reset", {})
+    ctx = new_context(browser, phone=True)
+    page = open_page(ctx)
+    page.set_viewport_size({"width": 320, "height": 568})
+    page.evaluate("index.posts[0].author = 'someone@averyveryveryverylongwebsitename.example'; openPost(index.posts[0].id)")
+    page.wait_for_timeout(600)
+    wide = page.frames[1].evaluate("document.documentElement.scrollWidth - innerWidth")
+    check("phone: a long author name doesn't make the post scroll sideways", wide <= 0, wide)
+    ctx.close()
+
+
+def test_desktop_light_checks(browser):
+    """Checks for news download nothing when nothing changed, and an old answer from GitHub is ignored."""
+    api("reset", {})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    pid = post_id(page, "Cozy post 1")
+    page.evaluate("loadState()")
+    row(page, "Cozy post 1").click()
+    wait_for(lambda: pid in remote_state().get("read", {}) and not page.evaluate("saving"))
+    before = json.dumps(remote_state())
+    row(page, "Cozy post 2").click()
+    second = post_id(page, "Cozy post 2")
+    wait_for(lambda: second in remote_state().get("read", {}) and not page.evaluate("saving"))
+    text = api("files")["State.json"]
+    api("stale", {"file": ["State.json", json.dumps(json.loads(before), separators=(",", ":"))]})
+    page.evaluate("loadState()")
+    page.wait_for_timeout(500)
+    check("light: right after a save, GitHub's older copy doesn't undo it", page.evaluate(f"isRead('{second}')"))
+    api("stale", {"file": []})
+    sent = api("sent")
+    page.evaluate("Promise.all([loadState(), loadPosts()]).then(() => Promise.all([loadState(), loadPosts()]))")
+    now = api("sent")
+    check("light: unchanged progress isn't downloaded again", now["State.json"] == sent["State.json"], (sent, now))
+    check("light: unchanged posts aren't either", now["data/index.json"] == sent["data/index.json"], (sent, now))
+    state = json.loads(text)
+    third = post_id(page, "Cozy post 3")
+    state["read"][third] = 1
+    api("set", {"path": "State.json", "text": json.dumps(state)})
+    page.evaluate("loadState()")
+    check("light: another device's change still comes in", wait_for(lambda: page.evaluate(f"isRead('{third}')"), 4))
+    page.evaluate("change({ op: 'unread', ids: ['%s'] }); saveNow()" % third)
+    wait_for(lambda: third not in remote_state().get("read", {}) and not page.evaluate("saving"))
+    page.evaluate("change({ op: 'read', ids: ['%s'], t: 1 }); saveNow()" % third)
+    wait_for(lambda: third in remote_state().get("read", {}) and not page.evaluate("saving"))
+    page.evaluate("loadState()")
+    check("light: marking something back and forth ends up right", page.evaluate(f"isRead('{third}')"))
+    ctx.close()
+
+
+def test_desktop_bookmark_offline(browser):
+    """A bookmark made while the post's text can't load gets its text later."""
+    api("reset", {})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    pid = post_id(page, "Cozy post 2")
+    broken = re.compile(r"/data/content/|/api/")
+    page.route(broken, lambda route: route.abort())
+    row(page, "Cozy post 2").hover()
+    row(page, "Cozy post 2").locator('[data-act="bookmark"]').click()
+    check("offline: the bookmark is added", wait_for(lambda: page.evaluate(f"!!state.bookmarks['{pid}']"), 4))
+    wait_for(lambda: page.evaluate("syncStatus") == "error", 8)
+    page.unroute(broken)
+    page.reload()  # its queue is saved before the posts have loaded
+    check("offline: its text is saved once the connection is back",
+          wait_for(lambda: "Cozy text 2" in api("files").get(f"Bookmarks/{pid}.html", ""), 10), api("files").get(f"Bookmarks/{pid}.html"))
+    ctx.close()
+
+
 def test_desktop_two_tabs(browser):
     api("reset", {})
     ctx = new_context(browser)
@@ -981,7 +1089,7 @@ def test_desktop_feed_waiting(browser):
         data["posts"].insert(0, {"id": "aa000000000001", "feed": "newfeed1", "title": "First new post", "link": "", "author": "", "date": int(time.time()), "summary": "", "image": ""})
         route.fulfill(status=200, content_type="application/json", body=json.dumps(data))
     page.route("**/data/index.json*", updated)
-    page.evaluate("loadPosts()")
+    page.evaluate("indexTag = ''; loadPosts()")
     check("desktop: waiting on a new feed's page shows its posts when they arrive",
           page.locator("#viewTitle").inner_text() == "New Feed" and page.locator(".post").count() == 1, page.locator("#viewTitle").inner_text())
     ctx.close()

@@ -17,12 +17,12 @@
 <body>
 
 <header class="topbar">
-  <span class="title">MinReader</span>
+  <h1 class="title">MinReader</h1>
   <span class="updated" id="updated"></span>
   <button class="iconbtn" id="refreshBtn" title="Check for new posts" aria-label="Check for new posts"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
 </header>
 
-<div class="layout" id="layout" data-pane="feeds">
+<main class="layout" id="layout" data-pane="feeds">
 
   <aside class="col feeds-col">
     <div class="views">
@@ -70,7 +70,7 @@
       <span class="spacer"></span>
       <button class="btn small" id="readBtn" disabled><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg><span class="long">Mark as unread</span><span class="short">Unread</span></button>
       <button class="btn small" id="bookmarkBtn" disabled><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg><span class="long">Bookmark</span><span class="short">Bookmark</span></button>
-      <a class="btn small primary" id="openBtn" target="_blank" rel="noopener noreferrer" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg><span class="long">Open original</span><span class="short">Open</span></a>
+      <a class="btn small primary" id="openBtn" title="Open original" target="_blank" rel="noopener noreferrer" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg><span class="long">Open original</span><span class="short">Open</span></a>
     </div>
     <div class="empty reader-empty" id="readerEmpty">
       Pick a post to read.
@@ -78,7 +78,7 @@
     <iframe class="reader-frame" id="readerFrame" title="Post" sandbox="allow-popups allow-popups-to-escape-sandbox" hidden></iframe>
   </section>
 
-</div>
+</main>
 
 <div class="menu" id="menu" role="menu" hidden></div>
 

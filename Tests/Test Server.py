@@ -32,6 +32,8 @@ files = {}         # path -> text
 fail_next = []     # statuses the next PUTs answer with
 log = []           # every API write, for the tests to inspect
 dispatches = []
+stale = []          # [path, text]: GitHub's answers for a moment after a save
+sent = {}          # path -> how many times the whole file was sent
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
          ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".xml": "application/xml"}
 
@@ -45,6 +47,8 @@ def reset():
     fail_next.clear()
     log.clear()
     dispatches.clear()
+    stale.clear()
+    sent.clear()
     with open(os.path.join(SITE, "Feeds.json"), encoding="utf-8") as handle:
         files["Feeds.json"] = handle.read()
 
@@ -84,7 +88,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(404, "Not found", "text/plain")
         with open(full, "rb") as handle:
             data = handle.read()
-        self.send(200, data, TYPES.get(os.path.splitext(full)[1], "application/octet-stream"))
+        tag = f'"{hashlib.sha1(data).hexdigest()}"'
+        if self.headers.get("If-None-Match") == tag:
+            return self.send(304)
+        sent[rel] = sent.get(rel, 0) + 1
+        self.send(200, data, TYPES.get(os.path.splitext(full)[1], "application/octet-stream"), {"ETag": tag})
 
     # ---- fake GitHub API ----
     def api(self, method):
@@ -101,7 +109,10 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET":
                 if path not in files:
                     return self.send(404, {"message": "Not Found"})
-                text = files[path]
+                text = stale[1] if stale and stale[0] == path else files[path]
+                if self.headers.get("If-None-Match") == f'"{sha_of(text)}"':
+                    return self.send(304)
+                sent[path] = sent.get(path, 0) + 1
                 if "raw" in (self.headers.get("Accept") or ""):
                     return self.send(200, text, "text/plain; charset=utf-8")
                 big = len(text.encode()) > 1_000_000  # GitHub leaves out the text of files over 1 MB
@@ -139,6 +150,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {})
             if what == "files":
                 return self.send(200, files)
+            if what == "sent":
+                return self.send(200, sent)
+            if what == "stale" and method == "POST":  # keeps answering with this text for a file, or stops
+                stale[:] = self.body()["file"]
+                return self.send(200, {})
             if what == "log":
                 return self.send(200, {"log": log, "dispatches": dispatches})
             if what == "set" and method == "POST":  # another device writes a file
