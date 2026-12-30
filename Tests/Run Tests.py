@@ -897,7 +897,43 @@ def test_desktop_every_width(browser):
         check(f"desktop: nothing is cut off from 320 to 1940 wide, columns {widths or 'as they come'}", not found, found[:6])
     page.set_viewport_size({"width": 1000, "height": 800})
     page.evaluate("widths = {}; applyWidths()")
-    check("desktop: a long feed name shows whole", page.locator("#viewTitle").evaluate("h => h.scrollHeight <= h.clientHeight + 1"))
+    check("desktop: a long feed name shows whole", page.locator("#viewTitle").evaluate("h => h.scrollHeight <= h.clientHeight + 3")) # Young Serif reaches 2px past its line
+    ctx.close()
+
+
+def test_desktop_feed_dots(browser):
+    """The three dots that show on hover never sit on the feed's name, and hovering doesn't move the name."""
+    api("reset", {})
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    names = [f["title"] for f in json.load(open(os.path.join(REPO, "Feeds.json"), encoding="utf-8"))["feeds"] if f["title"]]
+    # The text's own lines, since the name's box is wider than its text.
+    measure = """(li) => {
+      const name = li.querySelector('.nm'), range = document.createRange();
+      range.selectNodeContents(name);
+      const dots = li.querySelector('.row-more').getBoundingClientRect();
+      return { text: Math.max(...[...range.getClientRects()].map(r => r.right)), dots: dots.width && dots.left, cut: name.scrollHeight > name.clientHeight + 1 };
+    }"""
+    for width in (1400, 1000):
+        page.set_viewport_size({"width": width, "height": 900})
+        for unread in (0, 1, 88):
+            found = []
+            for name in names:
+                page.mouse.move(700, 500)
+                page.evaluate("""([name, unread]) => {
+                  const feed = index.feeds[0];
+                  feed.title = name; feed.error = '';
+                  window.realCounts ??= unreadCounts;
+                  unreadCounts = () => { const c = realCounts(); c.set(feed.id, unread); return c; };
+                  renderFeeds();
+                }""", [name, unread])
+                li = page.locator("#feedList li", has=page.locator(".nm", has_text=name)).first
+                before = li.evaluate(measure)
+                li.hover()
+                after = li.evaluate(measure)
+                if not after["dots"] or after["text"] > after["dots"] or after["text"] != before["text"] or after["cut"]:
+                    found.append((name, before, after))
+            check(f"desktop: the dots stay off the feed names, {width} wide with {unread} unread", not found, found)
     ctx.close()
 
 

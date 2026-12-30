@@ -222,6 +222,9 @@ body.resizing iframe{pointer-events:none}
   .feed-list li:hover .row-more{display:grid}
   .feed-list li:hover .count,.feed-list li:hover .warn-dot{visibility:hidden}
   .feed-list.sorting li .row-more{display:none}
+  /* The space for the dots is kept even without a number, or they'd cover a long name. */
+  .feed-item .count{min-width:13px;text-align:right}
+  .feed-item .nm + .count:empty{display:block}
 }
 
 /* Toast */
@@ -250,7 +253,7 @@ body.resizing iframe{pointer-events:none}
 
 /* Medium screens: narrower columns */
 @media (max-width:1180px){
-  .layout{--w1:230px;--w2:330px}
+  .layout{--w1:256px;--w2:330px}
   .warn-dot{margin:0 -6px} /* or a two-line feed name gets cut off */
 }
 

@@ -121,4 +121,5 @@ she asks.
 reached through `localStorage['reader-dev'] = {owner, repo, api}`) and drives Chrome with
 Playwright at desktop size and 412px phone width. Needs feedparser, nh3, requests and
 playwright. Add a check for every fix, run it after every change, and look at the
-screenshots in `Tests/Screenshots` after any layout change.
+screenshots in `Tests/Screenshots` after any layout change. Install Hanken Grotesk and Young Serif first (from
+google/fonts on GitHub), or names are measured in another font: that hid the dots covering a long feed name.
