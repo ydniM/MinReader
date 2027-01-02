@@ -103,7 +103,7 @@ she asks.
   The look before it ("Sunrise", from pagebound.co) is in git history up to 7cd99c3.
 - Young Serif is only for the name and big titles, Hanken Grotesk for everything else.
 - One navy ink (`--ink`) for text, icons, and drawings. The only other colors are blue, lilac, and pink of about the same strength.
-  No warm colors: a peach awning clashed with the cool page. The page goes from sky blue to lavender to pink (`--wash`, M's pick, 2027-01-02).
+  No warm colors: a peach awning clashed with the cool page. The page is a soft gradient from blue to lilac (`--wash`).
 - `coverHTML` draws a feed's cover, in the list and next to an open post's title. `DRAWINGS` has one for each feed by its address, and
   any other feed gets its first letter. They're shown 28px wide, so keep drawings simple, and next to each other in different colors.
 - Only the main action has a filled button (lilac). Unread is bold, and read is plain and lighter.
