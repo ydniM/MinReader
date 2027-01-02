@@ -43,6 +43,7 @@ h2,h3,.title{font-family:var(--serif);font-weight:400}
 .topbar{flex:none;height:var(--header-h);display:flex;align-items:center;gap:8px;padding:0 26px 34px;
   background:var(--fringe) 0 var(--top-h)/44px 24px repeat-x,linear-gradient(var(--awning) var(--top-h),transparent var(--top-h))}
 .topbar .title{font-size:27px;flex:1;white-space:nowrap}
+.topbar .title button{padding:5px 0}
 .topbar .updated{font-size:14.5px;white-space:nowrap}
 
 /* Buttons. Hover colors only apply with a mouse, since a tap on a phone

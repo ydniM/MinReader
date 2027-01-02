@@ -1214,6 +1214,49 @@ def test_phone_panes_and_back(browser):
     ctx.close()
 
 
+def test_desktop_name_goes_home(browser):
+    ctx = new_context(browser)
+    page = open_page(ctx)
+    title = lambda: page.locator("#viewTitle").inner_text()
+    page.click('.feed-item:has-text("Cozy Blog")')
+    row(page, "Cozy post 1").click()
+    page.click("#homeBtn")
+    check("name: a click goes from a feed to All posts", title() == "All posts", title())
+    check("name: the open post stays open", page.locator("#readerFrame").is_visible())
+    page.click('[data-view="bookmarks"]')
+    page.focus("#homeBtn")
+    page.keyboard.press("Enter")
+    check("name: the keyboard works too", title() == "All posts", title())
+    box = page.locator("#homeBtn").bounding_box()
+    check("name: only the name itself can be clicked, not the empty bar beside it", box["width"] < 200, box)
+    check("name: no page errors", not page.errors, page.errors)
+    ctx.close()
+
+
+def test_phone_name_goes_home(browser):
+    for start in ("posts", "post", "reloaded post", "feeds"):
+        ctx = new_context(browser, phone=True)
+        page = open_page(ctx)
+        pane = lambda: page.locator("#layout").get_attribute("data-pane")
+        if "post" in start and start != "posts":
+            row(page, "Cozy post 2").tap()
+        if start == "reloaded post":
+            page.reload()
+            page.wait_for_selector(".post", state="attached")
+            page.wait_for_timeout(300)
+        page.tap("#homeBtn")
+        check(f"name: on the phone it goes to the feed list ({start})", wait_for(lambda: pane() == "feeds", 3), pane())
+        if start == "feeds":
+            page.tap("#homeBtn")  # already home
+            page.wait_for_timeout(300)
+            check("name: tapping it there stays there", pane() == "feeds", pane())
+        page.tap('.feed-item:has-text("Cozy Blog")')
+        page.go_back()
+        check(f"name: back still works after that ({start})", wait_for(lambda: pane() == "feeds", 3), pane())
+        check(f"name: no page errors ({start})", not page.errors, page.errors)
+        ctx.close()
+
+
 LEAVE = "Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))"
 TOP_POST = """(() => { const box = document.querySelector('#postScroll'), top = box.getBoundingClientRect().top;
   const el = [...document.querySelectorAll('.post')].find((e) => e.getBoundingClientRect().bottom > top);
@@ -1239,7 +1282,7 @@ def test_phone_reload(browser):
             row(page, "Cozy post 3").tap()
         else:
             check("phone: with the post's text", page.frame_locator("#readerFrame").locator("text=Cozy text 2").count() == 1)
-            page.tap(".topbar .title")
+            page.tap(".topbar", position={"x": 200, "y": 20})  # an empty spot
         page.go_back()
         check(f"phone: and back from there goes to the post list ({name})", wait_for(lambda: pane() == "posts", 3), pane())
         page.go_back()

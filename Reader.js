@@ -973,6 +973,13 @@ $('#postList').addEventListener('keydown', (e) => {
     if (next) next.focus();
   }
 });
+// The name goes home: to All posts, or to the feed list on a phone, where it
+// goes back through the same history steps as the back gesture.
+$('#homeBtn').addEventListener('click', () => {
+  if (!isPhone()) { setView('all'); return; }
+  const steps = PANES.indexOf($('#layout').dataset.pane);
+  if (steps > 0) history.go(-steps);
+});
 document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => history.back()));
 
 // Marks a group of posts read, with an Undo button in case it was a slip.

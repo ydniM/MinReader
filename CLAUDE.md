@@ -68,6 +68,7 @@ she asks.
 - Posts have quick actions (read/unread, bookmark, open original). They sit at the end of the
   meta line as plain icons (no box), below any thumbnail. With a mouse they show on hover;
   on touch screens they always show. Feeds show a ⋯ button on hover in place of the unread count.
+- The name at the top goes home: All posts, or on a phone the feed list, by going back in the history (M, 2027-01-02).
 - Column widths: drag the gaps between columns; double-click a gap to reset. Saved per device
   in localStorage (`reader-widths`), not synced.
 - Opening a post marks it read. Nothing is auto-selected when a list opens. In the Unread
