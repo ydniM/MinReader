@@ -5,7 +5,7 @@
   "start_url": "/MinReader/",
   "scope": "/MinReader/",
   "display": "standalone",
-  "background_color": "#dcecfc",
+  "background_color": "#c6e2fd",
   "theme_color": "#aed3f5",
   "icons": [
     {

@@ -3,10 +3,10 @@
    Young Serif is only for the name and big titles. A feed's cover is drawn by coverHTML in Reader.js. */
 :root{
   color-scheme:light;
-  --ink:#2b3a72; --muted:#56628f; --big:#6876ac; --paper:#fff; --line:#e6ebf6; --edge:#7f8bb8;
+  --ink:#2b3a72; --muted:#4d5985; --big:#6876ac; --paper:#fff; --line:#e6ebf6; --edge:#7f8bb8;
   --hover:#f7fafe; --tint:#edf3fe; --press:#d8e6fb; --shade:rgba(255,255,255,.5);
   --awning:#aed3f5; --lilac:#d8cffb; --lilac-dark:#c5b8f7; --dot:#9b84ea; --danger:#fbd9ea; --danger-dark:#f7c6df; --bad:#a3204f;
-  --wash:linear-gradient(#dcecfc,#e3e6fc 50%,#ece2fa);
+  --wash:linear-gradient(#c6e2fd,#d9d4fc 50%,#fbd9ec);
   --fringe:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='24'%3E%3Cpath d='M0 0h22v13a11 11 0 0 1-22 0z' fill='%23aed3f5'/%3E%3Cpath d='M22 0h22v13a11 11 0 0 1-22 0z' fill='%23eff7ff'/%3E%3Cpath d='M0 1h44' stroke='%2393c0ea' stroke-width='2'/%3E%3C/svg%3E");
   --serif:'Young Serif',Georgia,'Times New Roman',serif;
   --sans:'Hanken Grotesk','Segoe UI',Roboto,Helvetica,Arial,sans-serif;

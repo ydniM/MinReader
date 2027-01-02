@@ -721,13 +721,13 @@ const FRAME_CSS = `
   article{padding:30px 40px 72px}
   .title{display:block;align-self:end;font-family:'Young Serif',Georgia,serif;font-size:36px;line-height:1.16;font-weight:400;overflow-wrap:anywhere;color:inherit;text-decoration:none;text-wrap:balance}
   a.title:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
-  .meta{align-self:start;display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;line-height:1.4;margin-top:12px;color:#56628f}
+  .meta{align-self:start;display:flex;flex-wrap:wrap;gap:2px 18px;font-size:15px;line-height:1.4;margin-top:12px;color:#4d5985}
   .meta span{overflow-wrap:anywhere}
   .meta span:first-child{font-weight:600;color:#2b3a72}
   article a{color:#5a45b8;text-underline-offset:3px}
   img,video{max-width:100%;height:auto;border-radius:10px}
   figure{margin:1.4em 0}
-  figcaption{font-size:15px;line-height:1.4;color:#56628f;margin-top:6px}
+  figcaption{font-size:15px;line-height:1.4;color:#4d5985;margin-top:6px}
   blockquote{margin:1.4em 0;padding:16px 20px;background:#edf3fe;border-radius:8px}
   blockquote>:first-child{margin-top:0}
   blockquote>:last-child{margin-bottom:0}
@@ -739,7 +739,7 @@ const FRAME_CSS = `
   h1{font-size:27px}h2{font-size:24px}h3{font-size:21px}h4{font-size:19px}
   article .in>:first-child{margin-top:0}
   hr{border:0;border-top:1.5px solid #c9d3ea;margin:2em 0}
-  .note{color:#56628f}
+  .note{color:#4d5985}
   /* The same scrollbars as the page's (Reader.css). */
   @media (hover:hover) and (pointer:fine){
     *::-webkit-scrollbar{width:14px;height:14px}
